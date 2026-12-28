@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from ccnl_assistant.assistant import rispondi
+from ccnl_assistant.assistant import Fonte, Scambio, rispondi
 from ccnl_assistant.config import Impostazioni
 from ccnl_assistant.db import connetti, versioni
 from ccnl_assistant.embeddings import Embedder, EmbedderE5
@@ -56,12 +56,18 @@ app = FastAPI(title="Assistente CCNL", lifespan=avvio)
 Connessione = Annotated[psycopg.Connection, Depends(dai_connessione)]
 
 
+class ScambioAPI(BaseModel):
+    domanda: str = Field(max_length=500)
+    risposta: str = Field(max_length=3000)
+
+
 class Domanda(BaseModel):
     domanda: str = Field(min_length=3, max_length=500)
     data: date | None = None  # se manca, oggi
+    precedenti: list[ScambioAPI] = Field(default=[], max_length=10)  # il server non conserva le chat
 
 
-class Fonte(BaseModel):
+class FonteAPI(BaseModel):
     id: str
     titolo: str
     articolo: str
@@ -70,12 +76,14 @@ class Fonte(BaseModel):
     testo: str
     valido_dal: date
     valido_al: date
+    passaggi: list[str]  # le frasi esatte su cui si basa la risposta
 
 
 class RispostaAPI(BaseModel):
     risposta: str
     data: date
-    fonti: list[Fonte]  # vuota quando l'assistente non sa rispondere
+    fonti: list[FonteAPI]  # vuota quando l'assistente non sa rispondere
+    calcolata: bool  # vero se il risultato viene dal codice e non dall'LLM
 
 
 class Versione(BaseModel):
@@ -92,12 +100,29 @@ def fai_domanda(
 ) -> RispostaAPI:
     giorno = richiesta.data or date.today()
     try:
-        esito = rispondi(conn, embedder, llm, richiesta.domanda, giorno)
+        precedenti = [Scambio(s.domanda, s.risposta) for s in richiesta.precedenti]
+        esito = rispondi(conn, embedder, llm, richiesta.domanda, giorno, precedenti)
     except ErroreLLM as errore:
         log.error("errore del provider LLM: %s", errore)
         raise HTTPException(502, "Il servizio che genera le risposte non è disponibile. Riprova tra poco.") from errore
-    fonti = [Fonte.model_validate(f, from_attributes=True) for f in esito.fonti]
-    return RispostaAPI(risposta=esito.testo, data=giorno, fonti=fonti)
+    return RispostaAPI(
+        risposta=esito.testo, data=giorno, fonti=[componi_fonte(f) for f in esito.fonti], calcolata=esito.calcolata
+    )
+
+
+def componi_fonte(fonte: Fonte) -> FonteAPI:
+    a = fonte.articolo
+    return FonteAPI(
+        id=a.id,
+        titolo=a.titolo,
+        articolo=a.articolo,
+        rubrica=a.rubrica,
+        parte=a.parte,
+        testo=a.testo,
+        valido_dal=a.valido_dal,
+        valido_al=a.valido_al,
+        passaggi=list(fonte.passaggi),
+    )
 
 
 @app.get("/api/versioni")

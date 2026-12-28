@@ -68,7 +68,7 @@ def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, mode
     with ThreadPoolExecutor(5) as gruppo:
         risposte = list(gruppo.map(lambda c: rispondi(conn, embedder, llm, c.domanda, c.data), casi))
     esiti = [
-        Esito(c, r.testo, tuple(dict.fromkeys(id_articolo(f.id) for f in r.fonti)))
+        Esito(c, r.testo, tuple(dict.fromkeys(id_articolo(f.articolo.id) for f in r.fonti)))
         for c, r in zip(casi, risposte, strict=True)
     ]
     righe = [
@@ -87,7 +87,7 @@ def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, mode
 
 
 def riga_risposta(caso: Caso, risposta: Risposta) -> str:
-    citati = ", ".join(dict.fromkeys(articolo(f.id) for f in risposta.fonti)) or "nessuno"
+    citati = ", ".join(dict.fromkeys(articolo(f.articolo.id) for f in risposta.fonti)) or "nessuno"
     # Se l'articolo atteso non era tra quelli trovati, l'errore è della ricerca e non dell'LLM.
     trovato = (
         "-" if caso.atteso is None else "sì" if caso.atteso in {id_articolo(c.id) for c in risposta.trovati} else "no"

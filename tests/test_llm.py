@@ -12,7 +12,9 @@ from pydantic import SecretStr
 from ccnl_assistant.config import Impostazioni
 from ccnl_assistant.llm import ErroreLLM, RispostaInutilizzabile, RispostaLLM, crea_llm, riprova
 
-VALIDA = json.dumps({"risposta": "8 euro", "articoli": ["art-43"]})
+VALIDA = json.dumps(
+    {"risposta": "8 euro", "citazioni": [{"articolo": "art-43", "passaggio": "8 euro"}], "calcolo": None}
+)
 
 
 class ServerFinto:
@@ -85,7 +87,7 @@ def impostazioni(provider: str, url: str) -> Impostazioni:
 def test_anthropic(server):
     server.corpo = corpo_anthropic(VALIDA)
     esito = crea_llm(impostazioni("anthropic", server.url)).genera("regole", "domanda", RispostaLLM)
-    assert (esito.risposta, esito.articoli) == ("8 euro", ["art-43"])
+    assert (esito.risposta, esito.citazioni[0].articolo) == ("8 euro", "art-43")
     assert server.percorso == "/v1/messages"
     assert server.richiesta["system"] == "regole"
     assert server.richiesta["output_config"]["format"]["type"] == "json_schema"
@@ -94,7 +96,7 @@ def test_anthropic(server):
 def test_openai(server):
     server.corpo = corpo_openai(VALIDA)
     esito = crea_llm(impostazioni("openai", server.url)).genera("regole", "domanda", RispostaLLM)
-    assert (esito.risposta, esito.articoli) == ("8 euro", ["art-43"])
+    assert (esito.risposta, esito.citazioni[0].articolo) == ("8 euro", "art-43")
     assert server.percorso == "/chat/completions"
     assert server.richiesta["response_format"] == {"type": "json_object"}
 

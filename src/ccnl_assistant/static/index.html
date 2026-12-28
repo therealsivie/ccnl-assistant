@@ -13,71 +13,91 @@
     --testo: Charter, "Bitstream Charter", Cambria, Georgia, serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--banco); color: var(--inchiostro); font: 1rem/1.5 var(--ui); }
-  main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
-  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .4rem; letter-spacing: -.01em; }
-  .guida { margin: 0 0 2rem; max-width: 36rem; }
-  label { display: block; font-weight: 600; margin-bottom: .4rem; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--banco); color: var(--inchiostro); font: 1rem/1.5 var(--ui); }
+  .colonna { width: 100%; max-width: 46rem; margin: 0 auto; padding-inline: 1.25rem; }
   textarea, input, button { font: inherit; color: inherit; }
-  textarea, input { background: var(--carta); border: 2px solid var(--inchiostro); border-radius: 4px; padding: .65rem .75rem; }
-  textarea { width: 100%; resize: vertical; display: block; }
+  button { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; }
 
+  header { padding-block: 1rem .9rem; border-bottom: 2px solid var(--inchiostro); }
+  .testata { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
+  h1 { font-size: 1.35rem; line-height: 1.2; margin: 0; }
+  .nuova { background: none; border: 0; padding: .25rem 0; text-decoration: underline; text-underline-offset: .2em; }
+
   /* La linea del tempo: quale versione del contratto risponde */
-  .tempo { border: 0; margin: 1.5rem 0; padding: 0; }
-  .tempo legend { font-weight: 600; padding: 0; margin-bottom: .4rem; }
-  .linea { display: flex; gap: 3px; margin-bottom: .75rem; }
-  .linea button { flex: 1; text-align: left; cursor: pointer; border: 0; background: #c3d1d8; padding: .7rem .85rem; line-height: 1.3; }
+  .tempo { display: flex; gap: .75rem 1rem; align-items: center; flex-wrap: wrap; border: 0; margin: 0; padding: 0; }
+  .linea { display: flex; gap: 3px; flex: 1 1 18rem; }
+  .linea button { flex: 1; text-align: left; border: 0; background: #c3d1d8; padding: .4rem .75rem; line-height: 1.25; }
   .linea button:first-child { border-radius: 4px 0 0 4px; }
   .linea button:last-child { border-radius: 0 4px 4px 0; }
   .linea button[aria-pressed="true"] { background: var(--inchiostro); color: #fff; }
   .linea strong, .linea span { display: block; }
-  .linea span { font-size: .875rem; }
-  .giorno { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
-  .giorno label { margin: 0; font-weight: 400; }
-  .chiedi { background: var(--verde); color: #fff; font-weight: 600; border: 0; border-radius: 4px; padding: .75rem 1.5rem; cursor: pointer; }
-  .chiedi:disabled { opacity: .6; cursor: wait; }
+  .linea span { font-size: .8125rem; }
+  .giorno { display: flex; align-items: center; gap: .5rem; }
+  .giorno input { background: var(--carta); border: 2px solid var(--inchiostro); border-radius: 4px; padding: .35rem .5rem; }
 
-  #esito { margin-top: 2.5rem; }
-  #esito:empty { display: none; }
-  .risposta { font-size: 1.35rem; line-height: 1.4; margin: 0 0 1.5rem; text-wrap: pretty; }
-  .errore { color: var(--errore); font-weight: 600; }
-  .articolo { background: var(--carta); padding: 1.5rem clamp(1.1rem, 5vw, 2.25rem) 1.75rem; margin-bottom: 1rem; font: 1.05rem/1.6 var(--testo); }
-  .articolo h2 { font-size: 1.3rem; line-height: 1.3; margin: 0 0 .25rem; }
-  .articolo h2 mark { background: var(--evidenza); color: inherit; padding: 0 .2em; }
-  .articolo .validita { font: .875rem/1.5 var(--ui); color: var(--grigio); margin: 0 0 1rem; }
-  .articolo p { margin: 0 0 .75rem; }
-  .articolo ul { margin: 0 0 .75rem; padding-left: 1.25rem; }
-  .articolo table { border-collapse: collapse; margin-bottom: .75rem; }
-  .articolo th, .articolo td { text-align: left; padding: .2rem 2rem .2rem 0; border-bottom: 1px solid var(--banco); }
-  footer { margin-top: 3rem; font-size: .875rem; color: var(--grigio); }
+  main { flex: 1; overflow-y: auto; scrollbar-gutter: stable both-edges; }
+  #chat { padding-block: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+  .domanda { align-self: flex-end; max-width: 85%; margin: 0; background: var(--inchiostro); color: #fff; padding: .6rem 1rem; border-radius: 1.1rem 1.1rem .25rem 1.1rem; overflow-wrap: anywhere; }
+  .risposta { max-width: 100%; }
+  .risposta > p { margin: 0; font-size: 1.125rem; text-wrap: pretty; }
+  .risposta .nota { font-size: .875rem; color: var(--grigio); margin-top: .35rem; }
+  .risposta .errore { color: var(--errore); font-weight: 600; }
+  .attesa { color: var(--grigio); }
+
+  .inizio p { margin: 0 0 1rem; max-width: 34rem; }
+  .esempi { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
+  .esempi button { background: var(--carta); border: 0; border-radius: 1.1rem; padding: .5rem 1rem; text-align: left; }
+
+  /* L'articolo citato: la frase esatta sempre visibile, il testo intero su richiesta */
+  .articolo { background: var(--carta); margin-top: .9rem; font: 1rem/1.55 var(--testo); }
+  .articolo summary { padding: .8rem 1.1rem; cursor: pointer; }
+  .articolo summary strong { background: var(--evidenza); padding: 0 .2em; }
+  .articolo q { display: block; margin-top: .35rem; quotes: "«" "»"; }
+  .articolo summary small { display: block; margin-top: .35rem; font: .8125rem/1.5 var(--ui); color: var(--grigio); }
+  .corpo { padding: .25rem 1.1rem 1rem; border-top: 1px solid var(--banco); max-height: 24rem; overflow: auto; }
+  .corpo p, .corpo ul { margin: .75rem 0 0; }
+  .corpo p { white-space: pre-line; }
+  .corpo ul { padding-left: 1.25rem; }
+  .corpo table { border-collapse: collapse; margin-top: .75rem; }
+  .corpo th, .corpo td { text-align: left; padding: .2rem 1.25rem .2rem 0; border-bottom: 1px solid var(--banco); white-space: nowrap; }
+
+  form { border-top: 2px solid var(--inchiostro); padding-block: .9rem; }
+  .scrivi { display: flex; gap: .6rem; align-items: flex-end; }
+  .scrivi textarea { flex: 1; min-width: 0; resize: none; max-height: 9rem; background: var(--carta); border: 2px solid var(--inchiostro); border-radius: 4px; padding: .6rem .75rem; }
+  .scrivi button { background: var(--verde); color: #fff; font-weight: 600; border: 0; border-radius: 4px; padding: .7rem 1.25rem; }
+  .scrivi button:disabled { opacity: .6; cursor: wait; }
+  .avviso { margin: .5rem 0 0; font-size: .8125rem; color: var(--grigio); }
+  .nascosto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>
 </head>
 <body>
-<main>
-  <h1>Assistente CCNL</h1>
-  <p class="guida">Risponde solo con quello che è scritto nel contratto e ti mostra l'articolo. Se il contratto non lo dice, te lo dice.</p>
-
-  <form id="modulo">
-    <label for="domanda">La tua domanda</label>
-    <textarea id="domanda" rows="2" minlength="3" maxlength="500" required placeholder="Quanto vale il buono pasto?"></textarea>
-
+<header>
+  <div class="colonna">
+    <div class="testata">
+      <h1>Assistente CCNL</h1>
+      <button type="button" class="nuova" id="nuova" hidden>Nuova chat</button>
+    </div>
     <fieldset class="tempo">
-      <legend>Quale versione del contratto</legend>
+      <legend class="nascosto">Quale versione del contratto</legend>
       <div class="linea" id="linea"></div>
-      <div class="giorno">
-        <label for="data">In vigore il giorno</label>
-        <input type="date" id="data" required>
-      </div>
+      <div class="giorno"><label for="data">In vigore il</label><input type="date" id="data" required></div>
     </fieldset>
+  </div>
+</header>
 
-    <button class="chiedi" id="chiedi">Chiedi</button>
-  </form>
+<main id="scorri"><div class="colonna" id="chat" aria-live="polite"></div></main>
 
-  <section id="esito" aria-live="polite"></section>
-
-  <footer>Il contratto è inventato a scopo dimostrativo. Le risposte non sono consulenza legale.</footer>
-</main>
+<form id="modulo">
+  <div class="colonna">
+    <div class="scrivi">
+      <label for="domanda" class="nascosto">La tua domanda</label>
+      <textarea id="domanda" rows="1" maxlength="500" placeholder="Scrivi una domanda"></textarea>
+      <button id="chiedi">Chiedi</button>
+    </div>
+    <p class="avviso">Può sbagliare: controlla la frase citata. Non è consulenza legale.</p>
+  </div>
+</form>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -85,6 +105,10 @@ const crea = (tag, testo = "", classe = "") => Object.assign(document.createElem
 const leggibile = (iso) => new Date(iso + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
 const oggi = new Date().toLocaleDateString("sv-SE"); // formato AAAA-MM-GG, nel fuso di chi legge
 const comprende = (v, giorno) => v.valido_dal <= giorno && giorno <= v.valido_al;
+const ESEMPI = ["Quanto vale il buono pasto?", "Che preavviso serve se mi dimetto?", "Quanti giorni di ferie ho?"];
+
+let precedenti = []; // la conversazione vive solo in questa pagina
+let turno = 0; // cambia con "Nuova chat": una risposta in ritardo non finisce nella chat sbagliata
 
 function aggiornaLinea() {
   for (const b of $("linea").children) b.setAttribute("aria-pressed", comprende(b.versione, $("data").value));
@@ -112,12 +136,12 @@ async function mostraVersioni() {
 function corpoArticolo(testo) {
   return testo.split("\n\n").map((blocco) => {
     const righe = blocco.split("\n");
-    if (righe[0].startsWith("- ")) {
+    if (righe.every((r) => r.startsWith("- "))) {
       const ul = crea("ul");
       ul.append(...righe.map((r) => crea("li", r.slice(2))));
       return ul;
     }
-    if (righe[0].startsWith("|")) {
+    if (righe.every((r) => r.startsWith("|"))) {
       const tabella = crea("table");
       righe.filter((r) => !/^[|\s-]+$/.test(r)).forEach((r, i) => {
         const tr = crea("tr");
@@ -130,38 +154,79 @@ function corpoArticolo(testo) {
   });
 }
 
-function mostraArticolo(fonte) {
-  const articolo = crea("article", "", "articolo");
-  const h2 = crea("h2");
-  h2.append(crea("mark", `Art. ${fonte.articolo}`), ` ${fonte.rubrica}${fonte.parte ? `, parte ${fonte.parte}` : ""}`);
-  const validita = `Valido dal ${leggibile(fonte.valido_dal)} al ${leggibile(fonte.valido_al)}`;
-  articolo.append(h2, crea("p", validita, "validita"), ...corpoArticolo(fonte.testo));
-  return articolo;
+function mostraFonte(fonte) {
+  const dettagli = crea("details", "", "articolo");
+  const riga = crea("summary");
+  const nome = ` ${fonte.rubrica}${fonte.parte ? `, parte ${fonte.parte}` : ""}`;
+  const pulita = (frase) => frase.replace(/^[\s|•-]+|[\s|;]+$/g, "").replace(/\s*\|\s*/g, ", ");
+  const validita = `Valido dal ${leggibile(fonte.valido_dal)} al ${leggibile(fonte.valido_al)}. Apri per leggere l'articolo.`;
+  riga.append(crea("strong", `Art. ${fonte.articolo}`), nome, ...fonte.passaggi.map((frase) => crea("q", pulita(frase))), crea("small", validita));
+  const corpo = crea("div", "", "corpo");
+  corpo.append(...corpoArticolo(fonte.testo));
+  dettagli.append(riga, corpo);
+  return dettagli;
+}
+
+function mostraInizio() {
+  const inizio = crea("div", "", "inizio");
+  const esempi = crea("div", "", "esempi");
+  for (const testo of ESEMPI) {
+    const b = crea("button", testo);
+    b.type = "button";
+    b.onclick = () => chiedi(testo);
+    esempi.append(b);
+  }
+  inizio.append(crea("p", "Chiedi quello che vuoi sapere sul contratto. Ogni risposta mostra la frase esatta da cui viene; se il contratto non lo dice, te lo dico."), esempi);
+  $("chat").replaceChildren(inizio);
+}
+
+async function chiedi(domanda) {
+  if ($("chiedi").disabled) return;
+  if (!precedenti.length && !$("chat").querySelector(".domanda")) $("chat").replaceChildren();
+  const mio = turno;
+  const risposta = crea("div", "", "risposta");
+  risposta.append(crea("p", "Cerco nel contratto…", "attesa"));
+  const bolla = crea("p", domanda, "domanda");
+  $("chat").append(bolla, risposta);
+  $("nuova").hidden = false;
+  $("chiedi").disabled = true;
+  bolla.scrollIntoView({ block: "start" });
+  try {
+    const r = await fetch("/api/domanda", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ domanda, data: $("data").value, precedenti: precedenti.slice(-4) }),
+    });
+    const dati = await r.json();
+    if (!r.ok) throw new Error(typeof dati.detail === "string" ? dati.detail : "La domanda deve avere tra 3 e 500 caratteri.");
+    if (mio !== turno) return;
+    precedenti.push({ domanda, risposta: dati.risposta });
+    const nota = `Contratto in vigore il ${leggibile(dati.data)}.${dati.calcolata ? " Risultato calcolato dal programma con i numeri dell'articolo." : ""}`;
+    risposta.replaceChildren(crea("p", dati.risposta), crea("p", nota, "nota"), ...dati.fonti.map(mostraFonte));
+  } catch (errore) {
+    if (mio !== turno) return;
+    const testo = errore instanceof TypeError ? "Il server non risponde. Controlla che sia avviato e riprova." : errore.message;
+    risposta.replaceChildren(crea("p", testo, "errore"));
+  } finally {
+    if (mio === turno) $("chiedi").disabled = false;
+  }
+}
+
+function invia() {
+  const testo = $("domanda").value.trim();
+  if (testo.length < 3 || $("chiedi").disabled || !$("data").reportValidity()) return;
+  $("domanda").value = "";
+  $("domanda").style.height = "";
+  chiedi(testo);
 }
 
 $("data").value = oggi;
 $("data").oninput = aggiornaLinea;
-$("modulo").onsubmit = async (evento) => {
-  evento.preventDefault();
-  $("chiedi").disabled = true;
-  $("chiedi").textContent = "Cerco nel contratto…";
-  try {
-    const risposta = await fetch("/api/domanda", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ domanda: $("domanda").value, data: $("data").value }),
-    });
-    const dati = await risposta.json();
-    if (!risposta.ok) throw new Error(typeof dati.detail === "string" ? dati.detail : "La domanda deve avere tra 3 e 500 caratteri.");
-    $("esito").replaceChildren(crea("p", dati.risposta, "risposta"), ...dati.fonti.map(mostraArticolo));
-  } catch (errore) {
-    const testo = errore instanceof TypeError ? "Il server non risponde. Controlla che sia avviato e riprova." : errore.message;
-    $("esito").replaceChildren(crea("p", testo, "errore"));
-  } finally {
-    $("chiedi").disabled = false;
-    $("chiedi").textContent = "Chiedi";
-  }
-};
+$("domanda").oninput = (e) => { e.target.style.height = ""; e.target.style.height = `${e.target.scrollHeight + 4}px`; };
+$("domanda").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); invia(); } };
+$("modulo").onsubmit = (e) => { e.preventDefault(); invia(); };
+$("nuova").onclick = () => { turno++; precedenti = []; $("chiedi").disabled = false; $("nuova").hidden = true; mostraInizio(); $("domanda").focus(); };
+mostraInizio();
 mostraVersioni();
 </script>
 </body>

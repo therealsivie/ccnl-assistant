@@ -7,9 +7,10 @@ import numpy as np
 import psycopg
 import pytest
 
+from ccnl_assistant.calcoli import Calcolo
 from ccnl_assistant.db import connetti
 from ccnl_assistant.embeddings import DIMENSIONI
-from ccnl_assistant.llm import RicercaLLM, RispostaLLM
+from ccnl_assistant.llm import Citazione, RicercaLLM, RispostaLLM
 from ccnl_assistant.load import carica
 from ccnl_assistant.retrieval import tokenizza
 
@@ -32,13 +33,17 @@ class EmbedderFinto:
 class LLMFinto:
     """Cerca con la domanda così com'è e dà una risposta decisa dal test. Ricorda l'ultimo messaggio ricevuto."""
 
-    def __init__(self, risposta: str = "", articoli: Sequence[str] = ()):
+    def __init__(self, risposta: str = "", citazioni: Sequence[tuple[str, str]] = (), calcolo: Calcolo | None = None):
         self.messaggio = ""
-        self._esito = RispostaLLM(risposta=risposta, articoli=list(articoli))
+        self._esito = RispostaLLM(
+            risposta=risposta,
+            citazioni=[Citazione(articolo=a, passaggio=p) for a, p in citazioni],
+            calcolo=calcolo,
+        )
 
     def genera(self, sistema: str, messaggio: str, forma: type) -> Any:
         self.messaggio = messaggio
-        return RicercaLLM(riscritta=messaggio) if forma is RicercaLLM else self._esito
+        return RicercaLLM(domanda_completa=messaggio, riscritta=messaggio) if forma is RicercaLLM else self._esito
 
 
 @pytest.fixture

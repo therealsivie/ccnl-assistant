@@ -21,7 +21,7 @@ def client(conn, embedder) -> Iterator[TestClient]:
     app.dependency_overrides = {
         dai_connessione: lambda: conn,
         dai_embedder: lambda: embedder,
-        dai_llm_o_503: lambda: LLMFinto("Vale 8 euro.", (BUONO_PASTO,)),
+        dai_llm_o_503: lambda: LLMFinto("Vale 8 euro.", [(BUONO_PASTO, "valore nominale di 8 euro")]),
     }
     yield TestClient(app)
     app.dependency_overrides = {}
@@ -31,7 +31,10 @@ def test_domanda(client):
     r = client.post("/api/domanda", json={"domanda": "valore del buono pasto", "data": "2026-06-01"}).json()
     assert r["risposta"] == "Vale 8 euro."
     assert r["data"] == "2026-06-01"
-    assert [(f["id"], f["valido_al"]) for f in r["fonti"]] == [(BUONO_PASTO, "2027-12-31")]
+    assert [(f["id"], f["valido_al"], f["passaggi"]) for f in r["fonti"]] == [
+        (BUONO_PASTO, "2027-12-31", ["valore nominale di 8 euro"])
+    ]
+    assert r["calcolata"] is False
 
 
 def test_nella_vecchia_versione_quella_fonte_non_vale(client):

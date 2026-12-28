@@ -5,13 +5,20 @@ from typing import Protocol
 
 from pydantic import BaseModel, Field
 
+from ccnl_assistant.calcoli import Calcolo
 from ccnl_assistant.config import Impostazioni
 
 
 class RicercaLLM(BaseModel):
     """La domanda tradotta nel linguaggio dei contratti, usata solo per cercare."""
 
+    domanda_completa: str = Field(description="La domanda, comprensibile anche senza leggere la conversazione")
     riscritta: str = Field(description="La domanda riscritta con i termini tipici di un CCNL")
+
+
+class Citazione(BaseModel):
+    articolo: str = Field(description="L'id dell'articolo, copiato esattamente")
+    passaggio: str = Field(description="La frase o la riga di tabella che contiene la regola, copiata alla lettera")
 
 
 class RispostaLLM(BaseModel):
@@ -22,7 +29,8 @@ class RispostaLLM(BaseModel):
     """
 
     risposta: str = Field(description="La risposta alla domanda, in italiano")
-    articoli: list[str] = Field(description="Gli id degli articoli usati; lista vuota se la risposta non c'è")
+    citazioni: list[Citazione] = Field(description="Gli articoli usati; lista vuota se la risposta non c'è")
+    calcolo: Calcolo | None = Field(description="Solo se la domanda richiede uno di questi calcoli, altrimenti null")
 
 
 class ErroreLLM(Exception):
