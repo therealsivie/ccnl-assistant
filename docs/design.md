@@ -13,7 +13,9 @@ deve essere spiegabile e misurata.
 2. **Ricerca:** l'LLM riscrive la domanda con i termini dei contratti. BM25 e vettori cercano, con entrambe le
    formulazioni, solo tra gli articoli validi alla data scelta; le classifiche si fondono con la Reciprocal Rank Fusion.
 3. **Risposta:** l'LLM riceve solo gli articoli trovati, per intero anche se la ricerca ne ha trovato una parte, e indica quali ha usato.
-4. **Controllo:** se cita un articolo che non era tra quelli trovati, il codice scarta la risposta.
+4. **Controllo:** l'LLM riporta le frasi su cui si basa. Se una frase non è davvero in un articolo trovato, il codice
+   scarta la risposta.
+5. **Calcolo:** giorni, ratei, preavvisi ridotti e importi alla data li calcola il codice, con i numeri letti dall'LLM.
 
 ## Scelte
 
