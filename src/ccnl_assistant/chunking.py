@@ -10,6 +10,7 @@ Struttura attesa del documento:
     testo dell'articolo...
 """
 
+import re
 from dataclasses import dataclass
 from datetime import date
 
@@ -27,6 +28,10 @@ MESI = {
     "novembre": 11,
     "dicembre": 12,
 }
+
+VALIDITA = re.compile(r"^Validità: dal (\d+) (\w+) (\d{4}) al (\d+) (\w+) (\d{4})", re.MULTILINE)
+ARTICOLO = re.compile(r"^### Art\. (\S+) — (.+)$", re.MULTILINE)
+TITOLO = re.compile(r"^## (.+)$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -60,7 +65,9 @@ def pulisci(testo: str) -> str:
     Tra due paragrafi resta al massimo una riga vuota. Il risultato non ha spazi
     o righe vuote all'inizio e alla fine.
     """
-    raise NotImplementedError("pulisci")
+    testo = re.sub(r"<!--.*?-->", "", testo, flags=re.DOTALL)
+    testo = "\n".join(riga.rstrip() for riga in testo.splitlines())
+    return re.sub(r"\n{3,}", "\n\n", testo).strip()
 
 
 def leggi_validita(testo: str) -> tuple[date, date]:
@@ -68,9 +75,25 @@ def leggi_validita(testo: str) -> tuple[date, date]:
 
     Solleva ValueError se la riga non c'è.
     """
-    raise NotImplementedError("leggi_validita")
+    trovata = VALIDITA.search(testo)
+    if trovata is None:
+        raise ValueError("riga 'Validità: dal ... al ...' non trovata")
+    giorno_dal, mese_dal, anno_dal, giorno_al, mese_al, anno_al = trovata.groups()
+    return (
+        date(int(anno_dal), MESI[mese_dal], int(giorno_dal)),
+        date(int(anno_al), MESI[mese_al], int(giorno_al)),
+    )
 
 
 def chunk_per_articolo(testo: str, ccnl: str) -> list[Chunk]:
     """Divide un CCNL già pulito in un Chunk per articolo, nell'ordine del documento."""
-    raise NotImplementedError("chunk_per_articolo")
+    valido_dal, valido_al = leggi_validita(testo)
+    chunk: list[Chunk] = []
+    # Il documento è una sequenza di TITOLI, ognuno con dentro i suoi articoli.
+    # split() con gruppi di cattura restituisce: [prima, intestazione, corpo, intestazione, corpo, ...]
+    parti = TITOLO.split(testo)
+    for titolo, corpo_titolo in zip(parti[1::2], parti[2::2], strict=True):
+        articoli = ARTICOLO.split(corpo_titolo)
+        for numero, rubrica, corpo in zip(articoli[1::3], articoli[2::3], articoli[3::3], strict=True):
+            chunk.append(Chunk(ccnl, titolo, numero, rubrica, corpo.strip(), valido_dal, valido_al))
+    return chunk
