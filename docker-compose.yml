@@ -1,0 +1,33 @@
+# docker compose up  ->  http://localhost:8000
+# La chiave LLM va in .env (vedi .env.example). Le credenziali del database valgono solo in locale.
+
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://ccnl:ccnl@db:5432/ccnl
+    volumes:
+      - ./data:/app/data:ro  # per usare anche i CCNL reali in data/reali
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Nessun volume: gli articoli si ricaricano dai file a ogni avvio
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ccnl
+      POSTGRES_PASSWORD: ccnl
+      POSTGRES_DB: ccnl
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      # -h: durante l'inizializzazione Postgres risponde solo sul socket, e sembrerebbe già pronto
+      test: ["CMD-SHELL", "pg_isready -U ccnl -h 127.0.0.1"]
+      interval: 3s
+      retries: 20
