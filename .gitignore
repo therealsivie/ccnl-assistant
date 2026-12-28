@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+
+# Segreti: mai nel repo
+.env
+.env.*
+!.env.example
+
+# CCNL reali scaricati dall'archivio CNEL: restano in locale
+data/reali/
+
+# Editor, OS, strumenti locali
+.vscode/
+.idea/
+.claude/
+.DS_Store
