@@ -1,0 +1,105 @@
+"""Ricerca degli articoli: BM25 per le parole esatte, vettori per il significato, fusione dei due."""
+
+import math
+import re
+from collections import Counter, defaultdict
+from collections.abc import Sequence
+from datetime import date
+from typing import Literal
+
+import psycopg
+
+from ccnl_assistant.chunking import Chunk
+from ccnl_assistant.db import chunk_in_vigore, id_piu_simili
+from ccnl_assistant.embeddings import Embedder
+
+Metodo = Literal["bm25", "vettori", "ibrido"]
+
+# Parole troppo comuni per distinguere un articolo da un altro.
+_STOPWORD = (
+    "il lo la i gli le un una uno di a da in con su per tra fra e o che del dello della dei degli delle al allo alla "
+    "ai agli alle dal dalla nel nella nei nelle sul sulla è sono ho ha hai mi ti si se non quanti quante quanto quanta "
+    "come cosa qual quale quali quando chi"
+)
+STOPWORD = frozenset(_STOPWORD.split())
+
+
+def tokenizza(testo: str) -> list[str]:
+    """Divide in parole minuscole, senza stopword e senza vocali finali (ferie/feria -> fer).
+
+    I numeri restano interi, punto delle migliaia compreso, e così i livelli come "c2".
+    """
+    token = []
+    for parola in re.findall(r"\d+(?:\.\d+)*|\w+", testo.lower()):
+        if parola in STOPWORD:
+            continue
+        token.append(parola.rstrip("aeiouàèéìòù") or parola)
+    return token
+
+
+class BM25:
+    """Un articolo vale di più se contiene le parole della domanda, soprattutto quelle rare.
+
+    k1 frena le ripetizioni: la decima volta che una parola compare conta poco.
+    b corregge per la lunghezza: un articolo lungo contiene più parole per caso.
+    """
+
+    def __init__(self, documenti: Sequence[str], k1: float = 1.5, b: float = 0.75):
+        self._k1, self._b = k1, b
+        self._frequenze = [Counter(tokenizza(d)) for d in documenti]
+        self._lunghezze = [f.total() for f in self._frequenze]
+        self._lunghezza_media = sum(self._lunghezze) / len(documenti) if documenti else 0.0
+        self._documenti_con = Counter(termine for f in self._frequenze for termine in f)
+
+    def _idf(self, termine: str) -> float:
+        n, n_t = len(self._frequenze), self._documenti_con[termine]
+        return math.log((n - n_t + 0.5) / (n_t + 0.5) + 1)
+
+    def punteggi(self, domanda: str) -> list[float]:
+        """Un punteggio per documento, nell'ordine dei documenti. Zero = nessuna parola in comune."""
+        termini = set(tokenizza(domanda))
+        risultato = []
+        for frequenze, lunghezza in zip(self._frequenze, self._lunghezze, strict=True):
+            punteggio = 0.0
+            for termine in sorted(termini & frequenze.keys()):
+                f = frequenze[termine]
+                norma = self._k1 * (1 - self._b + self._b * lunghezza / self._lunghezza_media)
+                punteggio += self._idf(termine) * f * (self._k1 + 1) / (f + norma)
+            risultato.append(punteggio)
+        return risultato
+
+
+def reciprocal_rank_fusion(classifiche: Sequence[Sequence[str]], k: int = 60) -> list[str]:
+    """Fonde più classifiche: ogni id riceve 1 / (k + posizione) da ciascuna e si sommano.
+
+    Usa solo le posizioni, perché i punteggi di BM25 e la distanza coseno non sono confrontabili.
+    """
+    punteggi: defaultdict[str, float] = defaultdict(float)
+    for classifica in classifiche:
+        for posizione, id_ in enumerate(classifica, start=1):
+            punteggi[id_] += 1 / (k + posizione)
+    return sorted(punteggi, key=lambda id_: (-punteggi[id_], id_))
+
+
+def cerca(
+    conn: psycopg.Connection,
+    embedder: Embedder,
+    domanda: str,
+    giorno: date,
+    k: int = 5,
+    metodo: Metodo = "ibrido",
+    candidati: int = 20,
+) -> list[Chunk]:
+    """I k articoli più pertinenti tra quelli validi nel giorno indicato.
+
+    Il filtro sulla data viene prima della ricerca: gli articoli delle altre versioni non sono candidati.
+    """
+    in_vigore = {c.id: c for c in chunk_in_vigore(conn, giorno)}
+    classifiche: list[list[str]] = []
+    if metodo != "vettori":
+        punteggi = BM25([c.testo_da_indicizzare() for c in in_vigore.values()]).punteggi(domanda)
+        trovati = sorted((-p, id_) for id_, p in zip(in_vigore, punteggi, strict=True) if p > 0)
+        classifiche.append([id_ for _, id_ in trovati[:candidati]])
+    if metodo != "bm25":
+        classifiche.append(id_piu_simili(conn, embedder.domanda(domanda), giorno, candidati))
+    return [in_vigore[id_] for id_ in reciprocal_rank_fusion(classifiche)[:k]]

@@ -1,0 +1,66 @@
+from datetime import date
+
+import pytest
+
+from ccnl_assistant.db import chunk_in_vigore
+from ccnl_assistant.retrieval import BM25, cerca, reciprocal_rank_fusion, tokenizza
+
+DOCUMENTI = [
+    "Il preavviso per il livello C2 è di 30 giorni di calendario",
+    "Il lavoratore ha diritto a 26 giorni di ferie retribuite",
+    "Il buono pasto ha un valore di 8 euro",
+]
+
+
+def test_tokenizza():
+    assert tokenizza("Quanto vale il livello C2? 1.950 euro") == ["val", "livell", "c2", "1.950", "eur"]
+
+
+def test_bm25_trova_il_termine_esatto():
+    punteggi = BM25(DOCUMENTI).punteggi("livello C2")
+    assert punteggi[0] > 0
+    assert punteggi[1:] == [0, 0]
+
+
+def test_bm25_premia_le_parole_rare():
+    bm25 = BM25(DOCUMENTI)  # "giorni" è in due documenti, "ferie" in uno
+    assert bm25.punteggi("ferie")[1] > bm25.punteggi("giorni")[1]
+
+
+def test_bm25_calcolo_a_mano():
+    # Un documento su due contiene "a1", una volta, e i documenti hanno la lunghezza media:
+    # idf = ln((2 - 1 + 0.5) / (1 + 0.5) + 1) = ln 2, e la parte sulla frequenza vale 1.
+    assert BM25(["a1 b1", "c1 d1"]).punteggi("a1") == pytest.approx([0.693147, 0], abs=1e-6)
+
+
+def test_rrf():
+    assert reciprocal_rank_fusion([["b", "c", "d"], ["d", "b", "c"]]) == ["b", "d", "c"]
+    assert reciprocal_rank_fusion([["z"], ["a"]]) == ["a", "z"]  # a parità, ordine alfabetico
+    assert reciprocal_rank_fusion([[], ["a"]]) == ["a"]
+
+
+@pytest.mark.parametrize(
+    ("giorno", "quanti"),
+    [
+        (date(2021, 12, 31), 0),
+        (date(2022, 1, 1), 16),
+        (date(2024, 12, 31), 16),  # ultimo giorno della vecchia versione, compreso
+        (date(2025, 1, 1), 17),
+        (date(2028, 1, 1), 0),
+    ],
+)
+def test_in_vigore_vale_una_sola_versione(conn, giorno, quanti):
+    assert len(chunk_in_vigore(conn, giorno)) == quanti
+
+
+@pytest.mark.parametrize("metodo", ["bm25", "vettori", "ibrido"])
+@pytest.mark.parametrize(("giorno", "valore"), [(date(2023, 6, 1), "7 euro"), (date(2026, 6, 1), "8 euro")])
+def test_cerca_nella_versione_giusta(conn, embedder, metodo, giorno, valore):
+    risultati = cerca(conn, embedder, "valore del buono pasto", giorno, k=3, metodo=metodo)
+    assert risultati[0].articolo == "43"
+    assert valore in risultati[0].testo
+    assert all(c.valido_dal <= giorno <= c.valido_al for c in risultati)
+
+
+def test_nessun_contratto_in_vigore(conn, embedder):
+    assert cerca(conn, embedder, "ferie", date(2030, 1, 1)) == []
