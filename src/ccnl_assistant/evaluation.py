@@ -1,11 +1,13 @@
-"""Valutazione: python -m ccnl_assistant.evaluation [ricerca|risposte]
+"""Valutazione: python -m ccnl_assistant.evaluation [ricerca|risposte] [--verifica]
 
 "ricerca" misura il retriever e non usa l'LLM. "risposte" misura il sistema intero e richiede una chiave.
+--verifica usa le domande nuove, scritte dopo aver visto gli errori sulle prime e prima di correggerli.
 I risultati finiscono in eval/risultati/, con le singole risposte da rileggere a mano.
 """
 
 import argparse
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 from typing import get_args
@@ -20,7 +22,7 @@ from ccnl_assistant.llm import LLM, crea_llm
 from ccnl_assistant.metrics import Caso, Esito, leggi_casi, recall_at_k, riepilogo
 from ccnl_assistant.retrieval import Metodo, cerca
 
-DOMANDE = Path("eval/domande.jsonl")
+DOMANDE = Path("eval")
 RISULTATI = Path("eval/risultati")
 VALORI_K = (1, 3, 5)
 
@@ -59,7 +61,9 @@ def valuta_ricerca(conn: psycopg.Connection, embedder: Embedder, casi: Sequence[
 
 def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, modello: str, casi: Sequence[Caso]) -> str:
     """Citazioni e rifiuti del sistema intero, più tutte le risposte da rileggere a mano."""
-    risposte = [rispondi(conn, embedder, llm, c.domanda, c.data) for c in casi]
+    # Il tempo se ne va in attesa dell'LLM: cinque domande alla volta. La connessione regola da sola gli accessi.
+    with ThreadPoolExecutor(5) as gruppo:
+        risposte = list(gruppo.map(lambda c: rispondi(conn, embedder, llm, c.domanda, c.data), casi))
     esiti = [Esito(c, r.testo, tuple(f.id for f in r.fonti)) for c, r in zip(casi, risposte, strict=True)]
     righe = [
         f"# Risposte ({date.today()})",
@@ -92,17 +96,19 @@ def articolo(id_: str) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Valuta la ricerca o le risposte dell'assistente")
     parser.add_argument("cosa", choices=["ricerca", "risposte"])
-    cosa = parser.parse_args().cosa
+    parser.add_argument("--verifica", action="store_true", help="usa le domande di verifica")
+    argomenti = parser.parse_args()
+    cosa, suffisso = argomenti.cosa, "-verifica" if argomenti.verifica else ""
 
     impostazioni = Impostazioni()
-    casi, embedder = leggi_casi(DOMANDE), EmbedderE5()
+    casi, embedder = leggi_casi(DOMANDE / f"domande{suffisso}.jsonl"), EmbedderE5()
     with connetti(impostazioni.database_url) as conn:
         if cosa == "ricerca":
             testo = valuta_ricerca(conn, embedder, casi)
         else:
             testo = valuta_risposte(conn, embedder, crea_llm(impostazioni), impostazioni.llm_modello, casi)
     RISULTATI.mkdir(parents=True, exist_ok=True)
-    (RISULTATI / f"{cosa}.md").write_text(testo, encoding="utf-8", newline="\n")
+    (RISULTATI / f"{cosa}{suffisso}.md").write_text(testo, encoding="utf-8", newline="\n")
     print(testo)
 
 

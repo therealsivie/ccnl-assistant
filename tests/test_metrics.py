@@ -4,7 +4,15 @@ from pathlib import Path
 import pytest
 
 from ccnl_assistant.chunking import Chunk, chunk_per_articolo, pulisci
-from ccnl_assistant.metrics import Caso, Esito, contiene_valore, leggi_casi, recall_at_k, riepilogo
+from ccnl_assistant.metrics import (
+    Caso,
+    Esito,
+    comincia_al_contrario,
+    contiene_valore,
+    leggi_casi,
+    recall_at_k,
+    riepilogo,
+)
 
 RADICE = Path(__file__).parents[1]
 
@@ -23,6 +31,13 @@ def test_contiene_valore_cerca_parole_intere():
     assert not contiene_valore("Spettano 1.950 euro.", ["950"])
 
 
+def test_comincia_al_contrario():
+    assert comincia_al_contrario("Sì, conta. Anzi no: servono 15 giorni.", "No: servono 15 giorni.")
+    assert not comincia_al_contrario("No, servono 15 giorni.", "No: servono 15 giorni.")
+    assert not comincia_al_contrario("Servono 15 giorni.", "No: servono 15 giorni.")
+    assert not comincia_al_contrario("Non lo so", "No")
+
+
 def test_riepilogo():
     noto = Caso("q", date(2026, 1, 1), "art-1", "", ("8 euro",))
     ignoto = Caso("q", date(2026, 1, 1), None, "", ())
@@ -37,19 +52,20 @@ def test_riepilogo():
     )
     assert r["articolo atteso citato"] == (2, 3)
     assert r["citato solo l'articolo atteso"] == (1, 3)
-    assert r["valore atteso nella risposta"] == (2, 3)
+    assert r["risposta corretta"] == (2, 3)
     assert r["rifiuti corretti"] == (1, 2)
     assert r["rifiuti sbagliati"] == (1, 3)
 
 
-def test_le_domande_sono_coerenti_con_il_contratto():
+@pytest.mark.parametrize(("file", "totale", "senza_risposta"), [("domande", 30, 5), ("domande-verifica", 20, 4)])
+def test_le_domande_sono_coerenti_con_il_contratto(file, totale, senza_risposta):
     chunk: dict[str, Chunk] = {}
-    for file in (RADICE / "data").glob("*.md"):
-        chunk |= {c.id: c for c in chunk_per_articolo(pulisci(file.read_text(encoding="utf-8")), "servizi-digitali")}
+    for ccnl in (RADICE / "data").glob("*.md"):
+        chunk |= {c.id: c for c in chunk_per_articolo(pulisci(ccnl.read_text(encoding="utf-8")), "servizi-digitali")}
 
-    casi = leggi_casi(RADICE / "eval" / "domande.jsonl")
-    assert len(casi) == 30
-    assert sum(c.atteso is None for c in casi) == 5
+    casi = leggi_casi(RADICE / "eval" / f"{file}.jsonl")
+    assert len(casi) == totale
+    assert sum(c.atteso is None for c in casi) == senza_risposta
     for caso in casi:
         if caso.atteso is not None:
             atteso = chunk[caso.atteso]

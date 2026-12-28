@@ -46,6 +46,16 @@ def contiene_valore(risposta: str, valori: Sequence[str]) -> bool:
     return any(re.search(rf"(?<![\w.,]){re.escape(v)}(?!\w)", risposta, re.IGNORECASE) for v in valori)
 
 
+def comincia_al_contrario(risposta: str, attesa: str) -> bool:
+    """Vero se una comincia con "sì" e l'altra con "no": il valore può esserci, ma la risposta è sbagliata."""
+
+    def prima_parola(testo: str) -> str:
+        parole = re.findall(r"\w+", testo.lower())
+        return parole[0] if parole else ""
+
+    return {prima_parola(risposta), prima_parola(attesa)} == {"sì", "no"}
+
+
 @dataclass(frozen=True)
 class Esito:
     """Che cosa ha risposto l'assistente a un caso. Nessuna citazione = "non lo so"."""
@@ -58,6 +68,14 @@ class Esito:
     def rifiutata(self) -> bool:
         return not self.citazioni
 
+    @property
+    def corretta(self) -> bool:
+        return (
+            not self.rifiutata
+            and contiene_valore(self.risposta, self.caso.valori)
+            and not comincia_al_contrario(self.risposta, self.caso.risposta)
+        )
+
 
 def riepilogo(esiti: Sequence[Esito]) -> dict[str, tuple[int, int]]:
     """Per ogni metrica restituisce (quanti, su quanti): con numeri così piccoli una percentuale inganna."""
@@ -69,10 +87,7 @@ def riepilogo(esiti: Sequence[Esito]) -> dict[str, tuple[int, int]]:
             sum(e.citazioni == (e.caso.atteso,) for e in con_risposta),
             len(con_risposta),
         ),
-        "valore atteso nella risposta": (
-            sum(not e.rifiutata and contiene_valore(e.risposta, e.caso.valori) for e in con_risposta),
-            len(con_risposta),
-        ),
+        "risposta corretta": (sum(e.corretta for e in con_risposta), len(con_risposta)),
         "rifiuti corretti": (sum(e.rifiutata for e in senza_risposta), len(senza_risposta)),
         "rifiuti sbagliati": (sum(e.rifiutata for e in con_risposta), len(con_risposta)),
     }
