@@ -3,7 +3,8 @@
 import math
 import re
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from datetime import date
 from typing import Literal
 
@@ -12,6 +13,9 @@ import psycopg
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.db import chunk_in_vigore, id_piu_simili
 from ccnl_assistant.embeddings import Embedder
+
+# Oltre questa lunghezza un articolo non viene ricomposto: all'LLM arrivano solo le parti trovate.
+MAX_ARTICOLO = 8000
 
 Metodo = Literal["bm25", "vettori", "ibrido"]
 
@@ -81,6 +85,24 @@ def reciprocal_rank_fusion(classifiche: Sequence[Sequence[str]], k: int = 60) ->
     return sorted(punteggi, key=lambda id_: (-punteggi[id_], id_))
 
 
+def ricomponi(trovati: Iterable[Chunk], tutti: Iterable[Chunk]) -> list[Chunk]:
+    """Sostituisce ogni parte trovata con il suo articolo intero, una volta sola.
+
+    Si cerca sulle parti, più precise, ma si risponde sull'articolo: l'eccezione a una regola sta spesso
+    qualche paragrafo più sotto. Gli articoli lunghissimi restano divisi.
+    """
+    parti: defaultdict[tuple[str, str], list[Chunk]] = defaultdict(list)
+    for c in tutti:
+        parti[c.ccnl, c.articolo].append(c)
+    risultato: dict[str, Chunk] = {}
+    for c in trovati:
+        sorelle = sorted(parti[c.ccnl, c.articolo], key=lambda s: s.parte)
+        if c.parte and sum(len(s.testo) for s in sorelle) <= MAX_ARTICOLO:
+            c = replace(c, testo="\n\n".join(s.testo for s in sorelle), parte=0)
+        risultato.setdefault(c.id, c)
+    return list(risultato.values())
+
+
 def cerca(
     conn: psycopg.Connection,
     embedder: Embedder,
@@ -105,4 +127,5 @@ def cerca(
             classifiche.append([id_ for _, id_ in trovati[:candidati]])
         if metodo != "bm25":
             classifiche.append(id_piu_simili(conn, embedder.domanda(domanda), giorno, candidati))
-    return [in_vigore[id_] for id_ in reciprocal_rank_fusion(classifiche)[:k]]
+    trovati = (in_vigore[id_] for id_ in reciprocal_rank_fusion(classifiche))
+    return ricomponi(trovati, in_vigore.values())[:k]

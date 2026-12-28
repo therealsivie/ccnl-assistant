@@ -12,7 +12,7 @@ from pydantic import SecretStr
 from ccnl_assistant.config import Impostazioni
 from ccnl_assistant.llm import ErroreLLM, RispostaInutilizzabile, RispostaLLM, crea_llm, riprova
 
-VALIDA = json.dumps({"ragionamento": "", "risposta": "8 euro", "articoli": ["art-43"]})
+VALIDA = json.dumps({"risposta": "8 euro", "articoli": ["art-43"]})
 
 
 class ServerFinto:
@@ -21,11 +21,13 @@ class ServerFinto:
         self.corpo: dict[str, Any] = {}
         self.richiesta: dict[str, Any] = {}
         self.percorso = ""
+        self.chiamate = 0
         finto = self
 
         class Gestore(BaseHTTPRequestHandler):
             def do_POST(self) -> None:
                 finto.percorso = self.path
+                finto.chiamate += 1
                 finto.richiesta = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 dati = json.dumps(finto.corpo).encode()
                 self.send_response(finto.stato)
@@ -102,6 +104,7 @@ def test_openai(server):
     [
         ("anthropic", 200, corpo_anthropic('{"risposta": "a met')),
         ("anthropic", 200, corpo_anthropic(VALIDA, "max_tokens")),
+        ("anthropic", 200, corpo_anthropic('{"risposta": "a met', "refusal")),
         ("anthropic", 401, {"type": "error", "error": {"type": "authentication_error", "message": "no"}}),
         ("openai", 200, corpo_openai("non è JSON")),
         ("openai", 401, {"error": {"message": "no"}}),
@@ -116,6 +119,13 @@ def test_risposte_inutilizzabili(server, provider, stato, corpo):
 def test_senza_chiave_l_errore_e_chiaro():
     with pytest.raises(ErroreLLM, match="manca LLM_API_KEY"):
         crea_llm(Impostazioni.model_validate({"llm_api_key": None}))
+
+
+def test_un_rifiuto_del_provider_non_si_ripete(server):
+    server.corpo = corpo_anthropic('{"risposta": "a met', "refusal")
+    with pytest.raises(ErroreLLM, match="rifiutata"):
+        crea_llm(impostazioni("anthropic", server.url)).genera("regole", "domanda", RispostaLLM)
+    assert server.chiamate == 1
 
 
 def test_riprova_solo_le_risposte_inutilizzabili():

@@ -34,7 +34,7 @@ class LLMFinto:
 
     def __init__(self, risposta: str = "", articoli: Sequence[str] = ()):
         self.messaggio = ""
-        self._esito = RispostaLLM(ragionamento="", risposta=risposta, articoli=list(articoli))
+        self._esito = RispostaLLM(risposta=risposta, articoli=list(articoli))
 
     def genera(self, sistema: str, messaggio: str, forma: type) -> Any:
         self.messaggio = messaggio

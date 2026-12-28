@@ -2,8 +2,9 @@ from datetime import date
 
 import pytest
 
+from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.db import chunk_in_vigore
-from ccnl_assistant.retrieval import BM25, cerca, reciprocal_rank_fusion, tokenizza
+from ccnl_assistant.retrieval import BM25, MAX_ARTICOLO, cerca, reciprocal_rank_fusion, ricomponi, tokenizza
 
 DOCUMENTI = [
     "Il preavviso per il livello C2 è di 30 giorni di calendario",
@@ -72,3 +73,18 @@ def test_una_seconda_formulazione_aggiunge_risultati(conn, embedder):
 
 def test_nessun_contratto_in_vigore(conn, embedder):
     assert cerca(conn, embedder, ["ferie"], date(2030, 1, 1)) == []
+
+
+def parte(articolo: str, numero: int, testo: str) -> Chunk:
+    return Chunk("prova", "T", articolo, "R", testo, date(2025, 1, 1), date(2025, 12, 31), numero)
+
+
+def test_ricomponi_restituisce_l_articolo_intero_una_volta_sola():
+    tutti = [parte("1", 1, "regola"), parte("1", 2, "eccezione"), parte("2", 0, "altro")]
+    risultato = ricomponi([tutti[1], tutti[2], tutti[0]], tutti)
+    assert [(c.articolo, c.parte, c.testo) for c in risultato] == [("1", 0, "regola\n\neccezione"), ("2", 0, "altro")]
+
+
+def test_ricomponi_lascia_divisi_gli_articoli_lunghissimi():
+    tutti = [parte("1", 1, "x" * MAX_ARTICOLO), parte("1", 2, "y")]
+    assert ricomponi([tutti[1]], tutti) == [tutti[1]]

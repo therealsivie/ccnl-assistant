@@ -17,10 +17,10 @@ class RicercaLLM(BaseModel):
 class RispostaLLM(BaseModel):
     """La forma obbligata della risposta: separa il testo dagli articoli su cui si basa.
 
-    L'ordine conta: l'LLM scrive i campi in sequenza, quindi ragiona prima di dare la risposta.
+    Niente campo per il ragionamento: chiedere al modello di scriverlo fa scattare un filtro del provider, che
+    interrompe la risposta. Per farlo ragionare prima di rispondere c'è l'impostazione LLM_IMPEGNO.
     """
 
-    ragionamento: str = Field(description="Quale regola si applica, se è in vigore, e gli eventuali calcoli")
     risposta: str = Field(description="La risposta alla domanda, in italiano")
     articoli: list[str] = Field(description="Gli id degli articoli usati; lista vuota se la risposta non c'è")
 
@@ -58,7 +58,7 @@ def crea_llm(impostazioni: Impostazioni) -> LLM:
     if impostazioni.llm_provider == "anthropic":
         from ccnl_assistant.llm_anthropic import LLMAnthropic
 
-        return LLMAnthropic(impostazioni.llm_modello, chiave, impostazioni.llm_base_url)
+        return LLMAnthropic(impostazioni.llm_modello, chiave, impostazioni.llm_base_url, impostazioni.llm_impegno)
 
     from ccnl_assistant.llm_openai import LLMOpenAI
 

@@ -15,5 +15,7 @@ class Impostazioni(BaseSettings):
 
     llm_provider: Literal["anthropic", "openai"] = "anthropic"  # "openai" = qualsiasi API compatibile
     llm_modello: str = "claude-haiku-5-5"
+    # Quanto ragiona il modello prima di rispondere. Solo per Anthropic; vuoto per i modelli che non lo prevedono.
+    llm_impegno: Literal["low", "medium", "high", "xhigh", "max", ""] = "high"
     llm_api_key: SecretStr | None = None
     llm_base_url: str | None = None
