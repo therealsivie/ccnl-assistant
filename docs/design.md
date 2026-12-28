@@ -1,0 +1,44 @@
+# Assistente CCNL: design della v1
+
+## Obiettivo
+
+Rispondere a domande su un CCNL citando sempre l'articolo, dire "non lo so" se la risposta non è nel
+testo, distinguere la versione in vigore da quelle precedenti. È un progetto da portfolio: ogni scelta
+deve essere spiegabile e misurata.
+
+## Come funziona
+
+1. **Caricamento:** ogni articolo di ogni versione diventa un chunk con le sue date di validità.
+2. **Ricerca:** BM25 e vettori cercano solo tra gli articoli validi alla data scelta; le due classifiche
+   si fondono con la Reciprocal Rank Fusion.
+3. **Risposta:** l'LLM riceve solo gli articoli trovati e indica quali ha usato.
+4. **Controllo:** se cita un articolo che non era tra quelli trovati, il codice scarta la risposta.
+
+## Scelte
+
+| Tema | Scelta | Alternativa scartata |
+| --- | --- | --- |
+| Chunking | Un chunk per articolo | Lunghezza fissa: spezza elenchi e tabelle, e la citazione diventa ambigua |
+| BM25 | Scritto a mano in Python | Ricerca testuale di PostgreSQL: comoda, ma non è BM25 |
+| Vettori | PostgreSQL con pgvector | Database vettoriale dedicato: un servizio in più, inutile a questa scala |
+| Embedding | `multilingual-e5-small` in locale | MiniLM multilingue: tronca a 128 token. API: richiede una chiave |
+| LLM | Anthropic o API compatibile con OpenAI, da `.env` | Un solo provider nel codice |
+| Versione | Data scelta dall'utente, oggi come default | Data dedotta dall'LLM: meno verificabile |
+| Date | `valido_al` è l'ultimo giorno valido, compreso | Primo giorno non valido: diverso da come lo scrive il contratto |
+
+## Valutazione
+
+30 domande scritte prima del retriever, 5 delle quali senza risposta nel testo.
+
+- **Ricerca:** recall@1, @3 e @5 per BM25, vettori e ibrido.
+- **Citazioni:** articolo e versione citati corrispondono a quelli attesi.
+- **Rifiuti:** quanti dei 5 sono corretti, e quante delle altre 25 domande vengono rifiutate per errore.
+
+Limite noto: ogni versione ha meno di 20 articoli, quindi recall@5 è facile da alzare, e con 25 domande
+una sola risposta sposta il risultato di 4 punti.
+
+La CI usa un LLM finto e non richiede chiavi. La valutazione con il modello vero gira in locale.
+
+## Fuori dalla v1
+
+LangGraph, MCP, Airflow, Snowflake, AWS, aggiornamento incrementale con hash.
