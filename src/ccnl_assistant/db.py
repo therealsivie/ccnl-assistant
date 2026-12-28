@@ -67,3 +67,8 @@ def id_piu_simili(conn: psycopg.Connection, vettore: np.ndarray, giorno: date, l
         (giorno, vettore, limite),
     ).fetchall()
     return [id_ for (id_,) in righe]
+
+
+def versioni(conn: psycopg.Connection) -> list[tuple[date, date]]:
+    """I periodi di validità presenti nel database, dal più vecchio."""
+    return conn.execute("SELECT DISTINCT valido_dal, valido_al FROM chunk ORDER BY valido_dal").fetchall()

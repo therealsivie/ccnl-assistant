@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente CCNL</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --inchiostro: #17324d; --carta: #ffffff; --banco: #e3ebee; --grigio: #52687a;
+    --verde: #17694c; --evidenza: #ffe58a; --errore: #a02c2c;
+    --ui: "Segoe UI", system-ui, sans-serif;
+    --testo: Charter, "Bitstream Charter", Cambria, Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--banco); color: var(--inchiostro); font: 1rem/1.5 var(--ui); }
+  main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .4rem; letter-spacing: -.01em; }
+  .guida { margin: 0 0 2rem; max-width: 36rem; }
+  label { display: block; font-weight: 600; margin-bottom: .4rem; }
+  textarea, input, button { font: inherit; color: inherit; }
+  textarea, input { background: var(--carta); border: 2px solid var(--inchiostro); border-radius: 4px; padding: .65rem .75rem; }
+  textarea { width: 100%; resize: vertical; display: block; }
+  :focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; }
+
+  /* La linea del tempo: quale versione del contratto risponde */
+  .tempo { border: 0; margin: 1.5rem 0; padding: 0; }
+  .tempo legend { font-weight: 600; padding: 0; margin-bottom: .4rem; }
+  .linea { display: flex; gap: 3px; margin-bottom: .75rem; }
+  .linea button { flex: 1; text-align: left; cursor: pointer; border: 0; background: #c3d1d8; padding: .7rem .85rem; line-height: 1.3; }
+  .linea button:first-child { border-radius: 4px 0 0 4px; }
+  .linea button:last-child { border-radius: 0 4px 4px 0; }
+  .linea button[aria-pressed="true"] { background: var(--inchiostro); color: #fff; }
+  .linea strong, .linea span { display: block; }
+  .linea span { font-size: .875rem; }
+  .giorno { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+  .giorno label { margin: 0; font-weight: 400; }
+  .chiedi { background: var(--verde); color: #fff; font-weight: 600; border: 0; border-radius: 4px; padding: .75rem 1.5rem; cursor: pointer; }
+  .chiedi:disabled { opacity: .6; cursor: wait; }
+
+  #esito { margin-top: 2.5rem; }
+  #esito:empty { display: none; }
+  .risposta { font-size: 1.35rem; line-height: 1.4; margin: 0 0 1.5rem; text-wrap: pretty; }
+  .errore { color: var(--errore); font-weight: 600; }
+  .articolo { background: var(--carta); padding: 1.5rem clamp(1.1rem, 5vw, 2.25rem) 1.75rem; margin-bottom: 1rem; font: 1.05rem/1.6 var(--testo); }
+  .articolo h2 { font-size: 1.3rem; line-height: 1.3; margin: 0 0 .25rem; }
+  .articolo h2 mark { background: var(--evidenza); color: inherit; padding: 0 .2em; }
+  .articolo .validita { font: .875rem/1.5 var(--ui); color: var(--grigio); margin: 0 0 1rem; }
+  .articolo p { margin: 0 0 .75rem; }
+  .articolo ul { margin: 0 0 .75rem; padding-left: 1.25rem; }
+  .articolo table { border-collapse: collapse; margin-bottom: .75rem; }
+  .articolo th, .articolo td { text-align: left; padding: .2rem 2rem .2rem 0; border-bottom: 1px solid var(--banco); }
+  footer { margin-top: 3rem; font-size: .875rem; color: var(--grigio); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Assistente CCNL</h1>
+  <p class="guida">Risponde solo con quello che è scritto nel contratto e ti mostra l'articolo. Se il contratto non lo dice, te lo dice.</p>
+
+  <form id="modulo">
+    <label for="domanda">La tua domanda</label>
+    <textarea id="domanda" rows="2" minlength="3" maxlength="500" required placeholder="Quanto vale il buono pasto?"></textarea>
+
+    <fieldset class="tempo">
+      <legend>Quale versione del contratto</legend>
+      <div class="linea" id="linea"></div>
+      <div class="giorno">
+        <label for="data">In vigore il giorno</label>
+        <input type="date" id="data" required>
+      </div>
+    </fieldset>
+
+    <button class="chiedi" id="chiedi">Chiedi</button>
+  </form>
+
+  <section id="esito" aria-live="polite"></section>
+
+  <footer>Il contratto è inventato a scopo dimostrativo. Le risposte non sono consulenza legale.</footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const crea = (tag, testo = "", classe = "") => Object.assign(document.createElement(tag), { textContent: testo, className: classe });
+const leggibile = (iso) => new Date(iso + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
+const oggi = new Date().toLocaleDateString("sv-SE"); // formato AAAA-MM-GG, nel fuso di chi legge
+const comprende = (v, giorno) => v.valido_dal <= giorno && giorno <= v.valido_al;
+
+function aggiornaLinea() {
+  for (const b of $("linea").children) b.setAttribute("aria-pressed", comprende(b.versione, $("data").value));
+}
+
+async function mostraVersioni() {
+  const risposta = await fetch("/api/versioni");
+  if (!risposta.ok) return;
+  for (const versione of await risposta.json()) {
+    const attuale = comprende(versione, oggi);
+    const b = crea("button");
+    b.type = "button";
+    b.versione = versione;
+    b.append(
+      crea("strong", `${versione.valido_dal.slice(0, 4)}-${versione.valido_al.slice(0, 4)}`),
+      crea("span", attuale ? "In vigore oggi" : versione.valido_al < oggi ? "Versione precedente" : "Non ancora in vigore"),
+    );
+    b.onclick = () => { $("data").value = attuale ? oggi : versione.valido_al; aggiornaLinea(); };
+    $("linea").append(b);
+  }
+  aggiornaLinea();
+}
+
+// Il testo degli articoli usa solo paragrafi, elenchi e tabelle. Sempre textContent, mai HTML.
+function corpoArticolo(testo) {
+  return testo.split("\n\n").map((blocco) => {
+    const righe = blocco.split("\n");
+    if (righe[0].startsWith("- ")) {
+      const ul = crea("ul");
+      ul.append(...righe.map((r) => crea("li", r.slice(2))));
+      return ul;
+    }
+    if (righe[0].startsWith("|")) {
+      const tabella = crea("table");
+      righe.filter((r) => !/^[|\s-]+$/.test(r)).forEach((r, i) => {
+        const tr = crea("tr");
+        tr.append(...r.split("|").slice(1, -1).map((cella) => crea(i ? "td" : "th", cella.trim())));
+        tabella.append(tr);
+      });
+      return tabella;
+    }
+    return crea("p", blocco);
+  });
+}
+
+function mostraArticolo(fonte) {
+  const articolo = crea("article", "", "articolo");
+  const h2 = crea("h2");
+  h2.append(crea("mark", `Art. ${fonte.articolo}`), ` ${fonte.rubrica}`);
+  const validita = `Valido dal ${leggibile(fonte.valido_dal)} al ${leggibile(fonte.valido_al)}`;
+  articolo.append(h2, crea("p", validita, "validita"), ...corpoArticolo(fonte.testo));
+  return articolo;
+}
+
+$("data").value = oggi;
+$("data").oninput = aggiornaLinea;
+$("modulo").onsubmit = async (evento) => {
+  evento.preventDefault();
+  $("chiedi").disabled = true;
+  $("chiedi").textContent = "Cerco nel contratto…";
+  try {
+    const risposta = await fetch("/api/domanda", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ domanda: $("domanda").value, data: $("data").value }),
+    });
+    const dati = await risposta.json();
+    if (!risposta.ok) throw new Error(typeof dati.detail === "string" ? dati.detail : "La domanda deve avere tra 3 e 500 caratteri.");
+    $("esito").replaceChildren(crea("p", dati.risposta, "risposta"), ...dati.fonti.map(mostraArticolo));
+  } catch (errore) {
+    const testo = errore instanceof TypeError ? "Il server non risponde. Controlla che sia avviato e riprova." : errore.message;
+    $("esito").replaceChildren(crea("p", testo, "errore"));
+  } finally {
+    $("chiedi").disabled = false;
+    $("chiedi").textContent = "Chiedi";
+  }
+};
+mostraVersioni();
+</script>
+</body>
+</html>
