@@ -8,17 +8,18 @@ deve essere spiegabile e misurata.
 
 ## Come funziona
 
-1. **Caricamento:** ogni articolo di ogni versione diventa un chunk con le sue date di validità.
-2. **Ricerca:** BM25 e vettori cercano solo tra gli articoli validi alla data scelta; le due classifiche
-   si fondono con la Reciprocal Rank Fusion.
-3. **Risposta:** l'LLM riceve solo gli articoli trovati e indica quali ha usato.
+1. **Caricamento:** ogni articolo di ogni versione diventa un chunk con le sue date di validità. Se supera 1200
+   caratteri diventa più chunk.
+2. **Ricerca:** l'LLM riscrive la domanda con i termini dei contratti. BM25 e vettori cercano, con entrambe le
+   formulazioni, solo tra gli articoli validi alla data scelta; le classifiche si fondono con la Reciprocal Rank Fusion.
+3. **Risposta:** l'LLM riceve solo gli articoli trovati, per intero anche se la ricerca ne ha trovato una parte, e indica quali ha usato.
 4. **Controllo:** se cita un articolo che non era tra quelli trovati, il codice scarta la risposta.
 
 ## Scelte
 
 | Tema | Scelta | Alternativa scartata |
 | --- | --- | --- |
-| Chunking | Un chunk per articolo | Lunghezza fissa: spezza elenchi e tabelle, e la citazione diventa ambigua |
+| Chunking | Un chunk per articolo, diviso in parti se è lungo | Lunghezza fissa: spezza elenchi e tabelle, e la citazione diventa ambigua |
 | BM25 | Scritto a mano in Python | Ricerca testuale di PostgreSQL: comoda, ma non è BM25 |
 | Vettori | PostgreSQL con pgvector | Database vettoriale dedicato: un servizio in più, inutile a questa scala |
 | Embedding | `multilingual-e5-small` in locale | MiniLM multilingue: tronca a 128 token. API: richiede una chiave |
