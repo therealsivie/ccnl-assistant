@@ -57,7 +57,9 @@ def test_riepilogo():
     assert r["rifiuti sbagliati"] == (1, 3)
 
 
-@pytest.mark.parametrize(("file", "totale", "senza_risposta"), [("domande", 30, 5), ("domande-verifica", 20, 4)])
+@pytest.mark.parametrize(
+    ("file", "totale", "senza_risposta"), [("domande", 30, 5), ("domande-verifica", 20, 4), ("domande-calcoli", 14, 1)]
+)
 def test_le_domande_sono_coerenti_con_il_contratto(file, totale, senza_risposta):
     chunk: dict[str, Chunk] = {}
     for ccnl in (RADICE / "data").glob("*.md"):
