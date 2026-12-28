@@ -56,11 +56,19 @@ def test_in_vigore_vale_una_sola_versione(conn, giorno, quanti):
 @pytest.mark.parametrize("metodo", ["bm25", "vettori", "ibrido"])
 @pytest.mark.parametrize(("giorno", "valore"), [(date(2023, 6, 1), "7 euro"), (date(2026, 6, 1), "8 euro")])
 def test_cerca_nella_versione_giusta(conn, embedder, metodo, giorno, valore):
-    risultati = cerca(conn, embedder, "valore del buono pasto", giorno, k=3, metodo=metodo)
+    risultati = cerca(conn, embedder, ["valore del buono pasto"], giorno, k=3, metodo=metodo)
     assert risultati[0].articolo == "43"
     assert valore in risultati[0].testo
     assert all(c.valido_dal <= giorno <= c.valido_al for c in risultati)
 
 
+def test_una_seconda_formulazione_aggiunge_risultati(conn, embedder):
+    giorno = date(2026, 6, 1)
+    sola = cerca(conn, embedder, ["zzz"], giorno, metodo="bm25")
+    insieme = cerca(conn, embedder, ["zzz", "buono pasto"], giorno, metodo="bm25")
+    assert sola == []
+    assert insieme[0].articolo == "43"
+
+
 def test_nessun_contratto_in_vigore(conn, embedder):
-    assert cerca(conn, embedder, "ferie", date(2030, 1, 1)) == []
+    assert cerca(conn, embedder, ["ferie"], date(2030, 1, 1)) == []

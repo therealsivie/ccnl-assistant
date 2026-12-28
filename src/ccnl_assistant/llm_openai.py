@@ -3,9 +3,9 @@
 import json
 
 import openai
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from ccnl_assistant.llm import ErroreLLM, RispostaLLM
+from ccnl_assistant.llm import ErroreLLM, RispostaInutilizzabile, riprova
 
 
 class LLMOpenAI:
@@ -13,8 +13,11 @@ class LLMOpenAI:
         self._modello = modello
         self._client = openai.OpenAI(api_key=api_key, base_url=base_url, timeout=60)
 
-    def rispondi(self, sistema: str, messaggio: str) -> RispostaLLM:
-        schema = json.dumps(RispostaLLM.model_json_schema(), ensure_ascii=False)
+    def genera[T: BaseModel](self, sistema: str, messaggio: str, forma: type[T]) -> T:
+        return riprova(lambda: self._genera(sistema, messaggio, forma))
+
+    def _genera[T: BaseModel](self, sistema: str, messaggio: str, forma: type[T]) -> T:
+        schema = json.dumps(forma.model_json_schema(), ensure_ascii=False)
         try:
             esito = self._client.chat.completions.create(
                 model=self._modello,
@@ -27,6 +30,8 @@ class LLMOpenAI:
                 ],
                 response_format={"type": "json_object"},
             )
-            return RispostaLLM.model_validate_json(esito.choices[0].message.content or "")
-        except (openai.OpenAIError, ValidationError) as errore:
+            return forma.model_validate_json(esito.choices[0].message.content or "")
+        except ValidationError as errore:
+            raise RispostaInutilizzabile(str(errore)) from errore
+        except openai.OpenAIError as errore:
             raise ErroreLLM(str(errore)) from errore

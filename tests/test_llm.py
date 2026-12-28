@@ -10,9 +10,9 @@ import pytest
 from pydantic import SecretStr
 
 from ccnl_assistant.config import Impostazioni
-from ccnl_assistant.llm import ErroreLLM, crea_llm
+from ccnl_assistant.llm import ErroreLLM, RispostaInutilizzabile, RispostaLLM, crea_llm, riprova
 
-VALIDA = json.dumps({"risposta": "8 euro", "articoli": ["art-43"]})
+VALIDA = json.dumps({"ragionamento": "", "risposta": "8 euro", "articoli": ["art-43"]})
 
 
 class ServerFinto:
@@ -82,7 +82,7 @@ def impostazioni(provider: str, url: str) -> Impostazioni:
 
 def test_anthropic(server):
     server.corpo = corpo_anthropic(VALIDA)
-    esito = crea_llm(impostazioni("anthropic", server.url)).rispondi("regole", "domanda")
+    esito = crea_llm(impostazioni("anthropic", server.url)).genera("regole", "domanda", RispostaLLM)
     assert (esito.risposta, esito.articoli) == ("8 euro", ["art-43"])
     assert server.percorso == "/v1/messages"
     assert server.richiesta["system"] == "regole"
@@ -91,7 +91,7 @@ def test_anthropic(server):
 
 def test_openai(server):
     server.corpo = corpo_openai(VALIDA)
-    esito = crea_llm(impostazioni("openai", server.url)).rispondi("regole", "domanda")
+    esito = crea_llm(impostazioni("openai", server.url)).genera("regole", "domanda", RispostaLLM)
     assert (esito.risposta, esito.articoli) == ("8 euro", ["art-43"])
     assert server.percorso == "/chat/completions"
     assert server.richiesta["response_format"] == {"type": "json_object"}
@@ -110,9 +110,26 @@ def test_openai(server):
 def test_risposte_inutilizzabili(server, provider, stato, corpo):
     server.stato, server.corpo = stato, corpo
     with pytest.raises(ErroreLLM):
-        crea_llm(impostazioni(provider, server.url)).rispondi("regole", "domanda")
+        crea_llm(impostazioni(provider, server.url)).genera("regole", "domanda", RispostaLLM)
 
 
 def test_senza_chiave_l_errore_e_chiaro():
     with pytest.raises(ErroreLLM, match="manca LLM_API_KEY"):
         crea_llm(Impostazioni.model_validate({"llm_api_key": None}))
+
+
+def test_riprova_solo_le_risposte_inutilizzabili():
+    esiti: list[Exception | str] = [RispostaInutilizzabile("tronca"), "buona"]
+
+    def chiama() -> str:
+        esito = esiti.pop(0)
+        if isinstance(esito, Exception):
+            raise esito
+        return esito
+
+    assert riprova(chiama) == "buona"
+
+    esiti = [ErroreLLM("chiave errata"), "mai raggiunta"]
+    with pytest.raises(ErroreLLM):
+        riprova(chiama)
+    assert esiti == ["mai raggiunta"]

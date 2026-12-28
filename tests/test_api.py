@@ -1,19 +1,19 @@
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
+from conftest import LLMFinto
 from fastapi.testclient import TestClient
 
 from ccnl_assistant.api import app, dai_connessione, dai_embedder, dai_llm_o_503
-from ccnl_assistant.llm import ErroreLLM, RispostaLLM
+from ccnl_assistant.llm import ErroreLLM
 
 BUONO_PASTO = "servizi-digitali:art-43@2025-01-01"
 
 
-class LLMFinto:
-    def rispondi(self, sistema: str, messaggio: str) -> RispostaLLM:
-        if "guasto" in messaggio:
-            raise ErroreLLM("dettaglio interno")
-        return RispostaLLM(risposta="Vale 8 euro.", articoli=[BUONO_PASTO])
+class LLMGuasto(LLMFinto):
+    def genera(self, sistema: str, messaggio: str, forma: type) -> Any:
+        raise ErroreLLM("dettaglio interno")
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def client(conn, embedder) -> Iterator[TestClient]:
     app.dependency_overrides = {
         dai_connessione: lambda: conn,
         dai_embedder: lambda: embedder,
-        dai_llm_o_503: LLMFinto,
+        dai_llm_o_503: lambda: LLMFinto("Vale 8 euro.", (BUONO_PASTO,)),
     }
     yield TestClient(app)
     app.dependency_overrides = {}
@@ -45,7 +45,8 @@ def test_domanda_vuota(client):
 
 
 def test_errore_del_provider_senza_dettagli_interni(client):
-    r = client.post("/api/domanda", json={"domanda": "buono pasto guasto", "data": "2026-06-01"})
+    app.dependency_overrides[dai_llm_o_503] = lambda: LLMGuasto()
+    r = client.post("/api/domanda", json={"domanda": "buono pasto", "data": "2026-06-01"})
     assert r.status_code == 502
     assert "dettaglio interno" not in r.text
 

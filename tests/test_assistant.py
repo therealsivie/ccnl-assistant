@@ -1,24 +1,12 @@
 from datetime import date
 
 import pytest
+from conftest import LLMFinto
 
 from ccnl_assistant.assistant import NON_LO_SO, rispondi
-from ccnl_assistant.llm import RispostaLLM
 
 OGGI = date(2026, 6, 1)
 BUONO_PASTO = "servizi-digitali:art-43@2025-01-01"
-
-
-class LLMFinto:
-    """Restituisce una risposta decisa dal test e ricorda il messaggio ricevuto."""
-
-    def __init__(self, risposta: str = "", articoli: tuple[str, ...] = ()):
-        self._esito = RispostaLLM(risposta=risposta, articoli=list(articoli))
-        self.messaggio = ""
-
-    def rispondi(self, sistema: str, messaggio: str) -> RispostaLLM:
-        self.messaggio = messaggio
-        return self._esito
 
 
 def test_risposta_con_la_sua_fonte(conn, embedder):
@@ -51,7 +39,7 @@ def test_l_llm_vede_solo_la_versione_in_vigore(conn, embedder):
     assert "@2025-01-01" not in llm.messaggio
 
 
-def test_senza_contratto_in_vigore_non_chiama_l_llm(conn, embedder):
+def test_senza_contratto_in_vigore_non_risponde(conn, embedder):
     llm = LLMFinto("Vale 8 euro.", (BUONO_PASTO,))
-    assert rispondi(conn, embedder, llm, "valore del buono pasto", date(2030, 1, 1)).testo == NON_LO_SO
-    assert llm.messaggio == ""
+    r = rispondi(conn, embedder, llm, "valore del buono pasto", date(2030, 1, 1))
+    assert (r.testo, r.trovati) == (NON_LO_SO, ())

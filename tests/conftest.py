@@ -1,6 +1,7 @@
 import os
 from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import psycopg
@@ -8,6 +9,7 @@ import pytest
 
 from ccnl_assistant.db import connetti
 from ccnl_assistant.embeddings import DIMENSIONI
+from ccnl_assistant.llm import RicercaLLM, RispostaLLM
 from ccnl_assistant.load import carica
 from ccnl_assistant.retrieval import tokenizza
 
@@ -25,6 +27,18 @@ class EmbedderFinto:
 
     def documenti(self, testi: Sequence[str]) -> list[np.ndarray]:
         return [self.domanda(t) for t in testi]
+
+
+class LLMFinto:
+    """Cerca con la domanda così com'è e dà una risposta decisa dal test. Ricorda l'ultimo messaggio ricevuto."""
+
+    def __init__(self, risposta: str = "", articoli: Sequence[str] = ()):
+        self.messaggio = ""
+        self._esito = RispostaLLM(ragionamento="", risposta=risposta, articoli=list(articoli))
+
+    def genera(self, sistema: str, messaggio: str, forma: type) -> Any:
+        self.messaggio = messaggio
+        return RicercaLLM(riscritta=messaggio) if forma is RicercaLLM else self._esito
 
 
 @pytest.fixture

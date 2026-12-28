@@ -48,7 +48,7 @@ def valuta_ricerca(conn: psycopg.Connection, embedder: Embedder, casi: Sequence[
     ]
     for metodo in get_args(Metodo):
         classifiche = [
-            [a.id for a in cerca(conn, embedder, c.domanda, c.data, max(VALORI_K), metodo)] for c in con_risposta
+            [a.id for a in cerca(conn, embedder, [c.domanda], c.data, max(VALORI_K), metodo)] for c in con_risposta
         ]
         recall = [recall_at_k(classifiche, attesi, k) for k in VALORI_K]
         righe.append(f"| {metodo} | " + " | ".join(f"{r:.2f}" for r in recall) + " |")

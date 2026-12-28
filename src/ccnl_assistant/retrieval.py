@@ -84,7 +84,7 @@ def reciprocal_rank_fusion(classifiche: Sequence[Sequence[str]], k: int = 60) ->
 def cerca(
     conn: psycopg.Connection,
     embedder: Embedder,
-    domanda: str,
+    domande: Sequence[str],
     giorno: date,
     k: int = 5,
     metodo: Metodo = "ibrido",
@@ -92,14 +92,17 @@ def cerca(
 ) -> list[Chunk]:
     """I k articoli più pertinenti tra quelli validi nel giorno indicato.
 
+    `domande` contiene formulazioni diverse della stessa domanda: ognuna dà le sue classifiche, poi fuse insieme.
+
     Il filtro sulla data viene prima della ricerca: gli articoli delle altre versioni non sono candidati.
     """
     in_vigore = {c.id: c for c in chunk_in_vigore(conn, giorno)}
     classifiche: list[list[str]] = []
-    if metodo != "vettori":
-        punteggi = BM25([c.testo_da_indicizzare() for c in in_vigore.values()]).punteggi(domanda)
-        trovati = sorted((-p, id_) for id_, p in zip(in_vigore, punteggi, strict=True) if p > 0)
-        classifiche.append([id_ for _, id_ in trovati[:candidati]])
-    if metodo != "bm25":
-        classifiche.append(id_piu_simili(conn, embedder.domanda(domanda), giorno, candidati))
+    bm25 = BM25([c.testo_da_indicizzare() for c in in_vigore.values()])
+    for domanda in domande:
+        if metodo != "vettori":
+            trovati = sorted((-p, id_) for id_, p in zip(in_vigore, bm25.punteggi(domanda), strict=True) if p > 0)
+            classifiche.append([id_ for _, id_ in trovati[:candidati]])
+        if metodo != "bm25":
+            classifiche.append(id_piu_simili(conn, embedder.domanda(domanda), giorno, candidati))
     return [in_vigore[id_] for id_ in reciprocal_rank_fusion(classifiche)[:k]]

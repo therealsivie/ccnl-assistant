@@ -30,6 +30,7 @@ build-backend = "hatchling.build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = "-q"
 
 [tool.ruff]
@@ -43,5 +44,6 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
 include = ["src", "tests"]
+extraPaths = ["tests"]
 venvPath = "."
 venv = ".venv"

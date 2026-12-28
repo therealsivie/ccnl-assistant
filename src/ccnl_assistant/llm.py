@@ -1,5 +1,6 @@
 """Che cosa chiediamo a un LLM, qualunque sia il provider. Gli adattatori sono in llm_anthropic e llm_openai."""
 
+from collections.abc import Callable
 from typing import Protocol
 
 from pydantic import BaseModel, Field
@@ -7,9 +8,19 @@ from pydantic import BaseModel, Field
 from ccnl_assistant.config import Impostazioni
 
 
-class RispostaLLM(BaseModel):
-    """La forma obbligata della risposta: separa il testo dagli articoli su cui si basa."""
+class RicercaLLM(BaseModel):
+    """La domanda tradotta nel linguaggio dei contratti, usata solo per cercare."""
 
+    riscritta: str = Field(description="La domanda riscritta con i termini tipici di un CCNL")
+
+
+class RispostaLLM(BaseModel):
+    """La forma obbligata della risposta: separa il testo dagli articoli su cui si basa.
+
+    L'ordine conta: l'LLM scrive i campi in sequenza, quindi ragiona prima di dare la risposta.
+    """
+
+    ragionamento: str = Field(description="Quale regola si applica, se è in vigore, e gli eventuali calcoli")
     risposta: str = Field(description="La risposta alla domanda, in italiano")
     articoli: list[str] = Field(description="Gli id degli articoli usati; lista vuota se la risposta non c'è")
 
@@ -18,8 +29,25 @@ class ErroreLLM(Exception):
     """Il provider non ha dato una risposta utilizzabile."""
 
 
+class RispostaInutilizzabile(ErroreLLM):
+    """Il modello ha risposto, ma il JSON è incompleto o non rispetta lo schema."""
+
+
+def riprova[T](chiama: Callable[[], T], tentativi: int = 3) -> T:
+    """Ripete la chiamata se la risposta è inutilizzabile: capita di rado, e di solito basta richiederla.
+
+    Gli errori di rete non passano di qui: li ripetono già gli SDK.
+    """
+    for _ in range(tentativi - 1):
+        try:
+            return chiama()
+        except RispostaInutilizzabile:
+            continue
+    return chiama()
+
+
 class LLM(Protocol):
-    def rispondi(self, sistema: str, messaggio: str) -> RispostaLLM: ...
+    def genera[T: BaseModel](self, sistema: str, messaggio: str, forma: type[T]) -> T: ...
 
 
 def crea_llm(impostazioni: Impostazioni) -> LLM:
