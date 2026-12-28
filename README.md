@@ -6,6 +6,8 @@ comes from**, or an honest "I don't know". Pick a date and it answers from the v
 Example: the meal voucher is worth 8 euros today and was worth 7 in 2023. Same question, two dates, two different
 articles cited.
 
+![The assistant answering a question about meal vouchers in 2023, with the cited article below](docs/demo.png)
+
 > The agreements in [`data/`](data) are **invented**. This is a portfolio project, **not legal advice**.
 
 ## Run it
@@ -64,7 +66,28 @@ share few words with the agreement; BM25 then latches onto common words like "da
 same weight. The gap is two questions out of 25, too small to call a winner. I kept hybrid because it was the design chosen
 up front, and picking the winner on the same questions used to measure it would overstate the result.
 
-**Answers** (citations and refusals): **not measured yet**. The script is ready and needs an LLM key.
+**Answers**, all 30 questions, one run with `claude-haiku-5-5` ([every answer](eval/risultati/risposte.md)):
+
+| Measure | Result |
+| --- | --- |
+| Expected article cited | 24 of 25 |
+| Only the expected article cited | 22 of 25 |
+| Expected value in the answer | 24 of 25 |
+| Correct refusals | 4 of 5 |
+| Answerable questions refused by mistake | 1 of 25 |
+
+I also read every answer by hand. Three deserve a comment:
+
+| Question | What happened | Cause |
+| --- | --- | --- |
+| How much does a B2's pay grow every two years? | Refused, although the agreement says 35 euros | Retrieval: the article was not in the top 5 |
+| Hired on 20 March: does that month count for holidays? | Opens with "yes", miscounts the days, then corrects itself to "no" | LLM reasoning. **The automatic check scored it as correct**, because the expected value appears in the text |
+| Minimum pay for a C2 in March 2025? | Gives the 2026 figure and says it is not in force yet, instead of refusing | LLM. Counted as a failed refusal, though the statement is true |
+
+So the fair count is 23 good answers out of 25, not 24. The two answers that cite an extra article
+(Sunday overtime, three-person company) use it for a related detail.
+
+I have not tuned the prompt on these errors: with the same questions used to fix and to measure, the score would stop meaning much.
 
 ```bash
 uv run python -m ccnl_assistant.evaluation ricerca    # retrieval, no key needed
@@ -90,7 +113,8 @@ score 5 out of 5 on refusals.
 ## Limitations
 
 - The corpus is tiny: 16 or 17 articles per version, so five results already cover almost a third of it. recall@1 says more than recall@5.
-- With 25 questions, a single one moves a score by 4 points.
+- With 25 questions, a single one moves a score by 4 points. The answers come from a single run, and an LLM can vary between runs.
+- The questions and expected answers were written by the author of the system, not by independent users.
 - The citation check proves the article was retrieved, not that it supports the answer. That is what the evaluation is for.
 - A question that mentions a year is still answered for the selected date.
 - One agreement at a time: search does not filter by CCNL yet.
