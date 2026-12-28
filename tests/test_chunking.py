@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ccnl_assistant.chunking import Chunk, chunk_per_articolo, leggi_validita, pulisci
+from ccnl_assistant.chunking import Chunk, chunk_per_articolo, dividi, leggi_validita, pulisci
 
 DATI = Path(__file__).parents[1] / "data"
 
@@ -68,3 +68,18 @@ def test_le_versioni_restano_distinte():
     assert "7 euro" in vecchia["43"].testo
     assert "8 euro" in attuale["43"].testo
     assert "50" not in vecchia  # il lavoro agile arriva solo con il rinnovo 2025
+
+
+def test_dividi_taglia_dove_fa_meno_danni():
+    assert dividi("breve", 10) == ["breve"]
+    assert dividi("aaaa\n\nbbbb\n\ncccc", 10) == ["aaaa\n\nbbbb", "cccc"]  # tra i paragrafi
+    assert dividi("aaaa\nbbbb\ncccc", 10) == ["aaaa\nbbbb", "cccc"]  # tra le righe
+    assert dividi("parola" * 5, 10) == ["parola" * 5]  # niente punti in cui tagliare
+
+
+def test_un_articolo_lungo_diventa_piu_parti():
+    paragrafi = "\n\n".join(f"{n} " + "x" * 700 for n in range(3))
+    testo = f"Validità: dal 1 gennaio 2025 al 31 dicembre 2025\n\n## TITOLO I — A\n\n### Art. 7 — Lungo\n\n{paragrafi}"
+    chunk = chunk_per_articolo(testo, "prova")
+    assert [c.id for c in chunk] == [f"prova:art-7@2025-01-01#{n}" for n in (1, 2, 3)]
+    assert all(c.rubrica == "Lungo" for c in chunk)

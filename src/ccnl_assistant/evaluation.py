@@ -1,7 +1,8 @@
-"""Valutazione: python -m ccnl_assistant.evaluation [ricerca|risposte] [--verifica]
+"""Valutazione: python -m ccnl_assistant.evaluation [ricerca|risposte] [--serie verifica|ced]
 
 "ricerca" misura il retriever e non usa l'LLM. "risposte" misura il sistema intero e richiede una chiave.
---verifica usa le domande nuove, scritte dopo aver visto gli errori sulle prime e prima di correggerli.
+Serie "verifica": domande scritte dopo aver visto gli errori sulle prime e prima di correggerli.
+Serie "ced": domande su un CCNL reale, che va prima scaricato (docs/ccnl-reali.md).
 I risultati finiscono in eval/risultati/, con le singole risposte da rileggere a mano.
 """
 
@@ -19,7 +20,7 @@ from ccnl_assistant.config import Impostazioni
 from ccnl_assistant.db import connetti
 from ccnl_assistant.embeddings import MODELLO, Embedder, EmbedderE5
 from ccnl_assistant.llm import LLM, crea_llm
-from ccnl_assistant.metrics import Caso, Esito, leggi_casi, recall_at_k, riepilogo
+from ccnl_assistant.metrics import Caso, Esito, id_articolo, leggi_casi, recall_at_k, riepilogo
 from ccnl_assistant.retrieval import Metodo, cerca
 
 DOMANDE = Path("eval")
@@ -48,7 +49,8 @@ def valuta_ricerca(conn: psycopg.Connection, embedder: Embedder, casi: Sequence[
     ]
     for metodo in get_args(Metodo):
         classifiche = [
-            [a.id for a in cerca(conn, embedder, [c.domanda], c.data, max(VALORI_K), metodo)] for c in con_risposta
+            [id_articolo(a.id) for a in cerca(conn, embedder, [c.domanda], c.data, max(VALORI_K), metodo)]
+            for c in con_risposta
         ]
         recall = [recall_at_k(classifiche, attesi, k) for k in VALORI_K]
         righe.append(f"| {metodo} | " + " | ".join(f"{r:.2f}" for r in recall) + " |")
@@ -64,7 +66,10 @@ def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, mode
     # Il tempo se ne va in attesa dell'LLM: cinque domande alla volta. La connessione regola da sola gli accessi.
     with ThreadPoolExecutor(5) as gruppo:
         risposte = list(gruppo.map(lambda c: rispondi(conn, embedder, llm, c.domanda, c.data), casi))
-    esiti = [Esito(c, r.testo, tuple(f.id for f in r.fonti)) for c, r in zip(casi, risposte, strict=True)]
+    esiti = [
+        Esito(c, r.testo, tuple(dict.fromkeys(id_articolo(f.id) for f in r.fonti)))
+        for c, r in zip(casi, risposte, strict=True)
+    ]
     righe = [
         f"# Risposte ({date.today()})",
         "",
@@ -81,24 +86,26 @@ def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, mode
 
 
 def riga_risposta(caso: Caso, risposta: Risposta) -> str:
-    citati = ", ".join(articolo(f.id) for f in risposta.fonti) or "nessuno"
+    citati = ", ".join(dict.fromkeys(articolo(f.id) for f in risposta.fonti)) or "nessuno"
     # Se l'articolo atteso non era tra quelli trovati, l'errore è della ricerca e non dell'LLM.
-    trovato = "-" if caso.atteso is None else "sì" if caso.atteso in {c.id for c in risposta.trovati} else "no"
+    trovato = (
+        "-" if caso.atteso is None else "sì" if caso.atteso in {id_articolo(c.id) for c in risposta.trovati} else "no"
+    )
     testo = " ".join(risposta.testo.split()).replace("|", "\\|")
     return f"| {caso.domanda} | {caso.data} | {caso.risposta} | {testo} | {citati} | {trovato} |"
 
 
 def articolo(id_: str) -> str:
     """ "servizi-digitali:art-30@2025-01-01" -> "art-30@2025" """
-    return id_.split(":")[-1][:-6]
+    return id_articolo(id_).split(":")[-1][:-6]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Valuta la ricerca o le risposte dell'assistente")
     parser.add_argument("cosa", choices=["ricerca", "risposte"])
-    parser.add_argument("--verifica", action="store_true", help="usa le domande di verifica")
+    parser.add_argument("--serie", choices=["verifica", "ced"], help="senza, usa le 30 domande principali")
     argomenti = parser.parse_args()
-    cosa, suffisso = argomenti.cosa, "-verifica" if argomenti.verifica else ""
+    cosa, suffisso = argomenti.cosa, f"-{argomenti.serie}" if argomenti.serie else ""
 
     impostazioni = Impostazioni()
     casi, embedder = leggi_casi(DOMANDE / f"domande{suffisso}.jsonl"), EmbedderE5()

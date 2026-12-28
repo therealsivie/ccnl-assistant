@@ -133,7 +133,7 @@ function corpoArticolo(testo) {
 function mostraArticolo(fonte) {
   const articolo = crea("article", "", "articolo");
   const h2 = crea("h2");
-  h2.append(crea("mark", `Art. ${fonte.articolo}`), ` ${fonte.rubrica}`);
+  h2.append(crea("mark", `Art. ${fonte.articolo}`), ` ${fonte.rubrica}${fonte.parte ? `, parte ${fonte.parte}` : ""}`);
   const validita = `Valido dal ${leggibile(fonte.valido_dal)} al ${leggibile(fonte.valido_al)}`;
   articolo.append(h2, crea("p", validita, "validita"), ...corpoArticolo(fonte.testo));
   return articolo;

@@ -15,7 +15,7 @@ from ccnl_assistant.embeddings import DIMENSIONI
 # Nessun indice approssimato (HNSW): con poche decine di righe la ricerca esatta è immediata,
 # e un indice approssimato insieme a un filtro per data può perdere risultati.
 SCHEMA = sql.SQL("""
-CREATE TABLE IF NOT EXISTS chunk (
+CREATE TABLE chunk (
     id         text PRIMARY KEY,
     ccnl       text NOT NULL,
     titolo     text NOT NULL,
@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS chunk (
     testo      text NOT NULL,
     valido_dal date NOT NULL,
     valido_al  date NOT NULL,  -- ultimo giorno di validità, compreso
+    parte      int NOT NULL,   -- 0 = articolo intero
     embedding  vector({dimensioni}) NOT NULL
 )
 """).format(dimensioni=sql.Literal(DIMENSIONI))
@@ -39,12 +40,12 @@ def connetti(url: str) -> psycopg.Connection:
 def sostituisci_chunk(conn: psycopg.Connection, chunk: Sequence[Chunk], embedding: Sequence[np.ndarray]) -> None:
     """Sostituisce tutto il contenuto della tabella. In una transazione: o tutto o niente."""
     with conn.transaction():
+        conn.execute("DROP TABLE IF EXISTS chunk")
         conn.execute(SCHEMA)
-        conn.execute("DELETE FROM chunk")
         for c, vettore in zip(chunk, embedding, strict=True):
             conn.execute(
-                "INSERT INTO chunk VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (c.id, c.ccnl, c.titolo, c.articolo, c.rubrica, c.testo, c.valido_dal, c.valido_al, vettore),
+                "INSERT INTO chunk VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (c.id, c.ccnl, c.titolo, c.articolo, c.rubrica, c.testo, c.valido_dal, c.valido_al, c.parte, vettore),
             )
 
 
@@ -53,7 +54,7 @@ def chunk_in_vigore(conn: psycopg.Connection, giorno: date) -> list[Chunk]:
     with conn.cursor(row_factory=class_row(Chunk)) as cur:
         return cur.execute(
             """
-            SELECT ccnl, titolo, articolo, rubrica, testo, valido_dal, valido_al
+            SELECT ccnl, titolo, articolo, rubrica, testo, valido_dal, valido_al, parte
             FROM chunk WHERE %s BETWEEN valido_dal AND valido_al ORDER BY id
             """,
             (giorno,),

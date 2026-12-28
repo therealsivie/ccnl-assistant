@@ -29,6 +29,9 @@ MESI = {
     "dicembre": 12,
 }
 
+# Il modello di embedding legge 512 token: 1200 caratteri di italiano ci stanno con margine.
+MAX_CARATTERI = 1200
+
 VALIDITA = re.compile(r"^Validità: dal (\d+) (\w+) (\d{4}) al (\d+) (\w+) (\d{4})", re.MULTILINE)
 ARTICOLO = re.compile(r"^### Art\. (\S+) — (.+)$", re.MULTILINE)
 TITOLO = re.compile(r"^## (.+)$", re.MULTILINE)
@@ -36,7 +39,7 @@ TITOLO = re.compile(r"^## (.+)$", re.MULTILINE)
 
 @dataclass(frozen=True)
 class Chunk:
-    """Un articolo in una certa versione del contratto, con i metadati per filtrare e citare."""
+    """Un articolo, o una sua parte se è lungo, con i metadati per filtrare e citare."""
 
     ccnl: str  # es. "servizi-digitali"
     titolo: str  # es. "TITOLO IV — FERIE, PERMESSI E FESTIVITÀ"
@@ -45,11 +48,16 @@ class Chunk:
     testo: str  # il corpo dell'articolo, senza la riga di intestazione
     valido_dal: date
     valido_al: date  # ultimo giorno di validità, compreso
+    parte: int = 0  # 0 = articolo intero, altrimenti 1, 2, 3...
 
     @property
     def id(self) -> str:
-        """Identifica articolo e versione, es. "servizi-digitali:art-30@2025-01-01"."""
-        return f"{self.ccnl}:art-{self.articolo}@{self.valido_dal.isoformat()}"
+        """Identifica articolo e versione, es. "servizi-digitali:art-30@2025-01-01".
+
+        Le parti di un articolo lungo aggiungono il loro numero: "...@2025-01-01#2".
+        """
+        id_articolo = f"{self.ccnl}:art-{self.articolo}@{self.valido_dal.isoformat()}"
+        return f"{id_articolo}#{self.parte}" if self.parte else id_articolo
 
     def testo_da_indicizzare(self) -> str:
         """Il testo usato per la ricerca: aggiunge titolo e rubrica al corpo.
@@ -85,15 +93,42 @@ def leggi_validita(testo: str) -> tuple[date, date]:
     )
 
 
+def dividi(testo: str, massimo: int = MAX_CARATTERI) -> list[str]:
+    """Divide un articolo lungo in parti, senza spezzare paragrafi, elenchi e tabelle se non è inevitabile.
+
+    Prova prima a tagliare tra i paragrafi, poi tra le righe, poi tra le frasi.
+    """
+    if len(testo) <= massimo:
+        return [testo]
+    for separatore in ("\n\n", "\n", ". "):
+        pezzi = testo.split(separatore)
+        if len(pezzi) == 1:
+            continue
+        parti, corrente = [], ""
+        for pezzo in pezzi:
+            unito = corrente + separatore + pezzo if corrente else pezzo
+            if corrente and len(unito) > massimo:
+                parti.append(corrente)
+                corrente = pezzo
+            else:
+                corrente = unito
+        parti.append(corrente)
+        return [sotto for parte in parti for sotto in dividi(parte, massimo)]
+    return [testo]
+
+
 def chunk_per_articolo(testo: str, ccnl: str) -> list[Chunk]:
-    """Divide un CCNL già pulito in un Chunk per articolo, nell'ordine del documento."""
+    """Divide un CCNL già pulito in un Chunk per articolo, o più d'uno se è lungo, nell'ordine del documento."""
     valido_dal, valido_al = leggi_validita(testo)
     chunk: list[Chunk] = []
     # Il documento è una sequenza di TITOLI, ognuno con dentro i suoi articoli.
     # split() con gruppi di cattura restituisce: [prima, intestazione, corpo, intestazione, corpo, ...]
-    parti = TITOLO.split(testo)
-    for titolo, corpo_titolo in zip(parti[1::2], parti[2::2], strict=True):
+    titoli = TITOLO.split(testo)
+    for titolo, corpo_titolo in zip(titoli[1::2], titoli[2::2], strict=True):
         articoli = ARTICOLO.split(corpo_titolo)
         for numero, rubrica, corpo in zip(articoli[1::3], articoli[2::3], articoli[3::3], strict=True):
-            chunk.append(Chunk(ccnl, titolo, numero, rubrica, corpo.strip(), valido_dal, valido_al))
+            parti = dividi(corpo.strip())
+            for i, parte in enumerate(parti, start=1):
+                numero_parte = i if len(parti) > 1 else 0
+                chunk.append(Chunk(ccnl, titolo, numero, rubrica, parte, valido_dal, valido_al, numero_parte))
     return chunk

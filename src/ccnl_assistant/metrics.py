@@ -8,6 +8,11 @@ from datetime import date
 from pathlib import Path
 
 
+def id_articolo(id_: str) -> str:
+    """Toglie il numero della parte: le citazioni si valutano sull'articolo."""
+    return id_.split("#")[0]
+
+
 @dataclass(frozen=True)
 class Caso:
     """Una domanda di valutazione con quello che ci aspettiamo."""

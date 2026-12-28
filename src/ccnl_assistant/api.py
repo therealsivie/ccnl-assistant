@@ -66,6 +66,7 @@ class Fonte(BaseModel):
     titolo: str
     articolo: str
     rubrica: str
+    parte: int  # 0 = articolo intero
     testo: str
     valido_dal: date
     valido_al: date
