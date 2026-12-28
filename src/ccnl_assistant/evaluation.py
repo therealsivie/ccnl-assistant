@@ -1,0 +1,110 @@
+"""Valutazione: python -m ccnl_assistant.evaluation [ricerca|risposte]
+
+"ricerca" misura il retriever e non usa l'LLM. "risposte" misura il sistema intero e richiede una chiave.
+I risultati finiscono in eval/risultati/, con le singole risposte da rileggere a mano.
+"""
+
+import argparse
+from collections.abc import Sequence
+from datetime import date
+from pathlib import Path
+from typing import get_args
+
+import psycopg
+
+from ccnl_assistant.assistant import Risposta, rispondi
+from ccnl_assistant.config import Impostazioni
+from ccnl_assistant.db import connetti
+from ccnl_assistant.embeddings import MODELLO, Embedder, EmbedderE5
+from ccnl_assistant.llm import LLM, crea_llm
+from ccnl_assistant.metrics import Caso, Esito, leggi_casi, recall_at_k, riepilogo
+from ccnl_assistant.retrieval import Metodo, cerca
+
+DOMANDE = Path("eval/domande.jsonl")
+RISULTATI = Path("eval/risultati")
+VALORI_K = (1, 3, 5)
+
+
+def valuta_ricerca(conn: psycopg.Connection, embedder: Embedder, casi: Sequence[Caso]) -> str:
+    """Recall@k dei tre metodi sulle domande che hanno una risposta, più l'elenco degli errori."""
+    con_risposta = [c for c in casi if c.atteso is not None]
+    attesi = [c.atteso or "" for c in con_risposta]
+    righe = [
+        f"# Ricerca ({date.today()})",
+        "",
+        f"{len(con_risposta)} domande con risposta. Embedding: `{MODELLO}`.",
+        "",
+        "| Metodo | " + " | ".join(f"recall@{k}" for k in VALORI_K) + " |",
+        "| --- |" + " --- |" * len(VALORI_K),
+    ]
+    errori = [
+        "",
+        "## Articolo atteso non al primo posto",
+        "",
+        "| Metodo | Domanda | Atteso | Primi tre |",
+        "|---|---|---|---|",
+    ]
+    for metodo in get_args(Metodo):
+        classifiche = [
+            [a.id for a in cerca(conn, embedder, c.domanda, c.data, max(VALORI_K), metodo)] for c in con_risposta
+        ]
+        recall = [recall_at_k(classifiche, attesi, k) for k in VALORI_K]
+        righe.append(f"| {metodo} | " + " | ".join(f"{r:.2f}" for r in recall) + " |")
+        for caso, classifica in zip(con_risposta, classifiche, strict=True):
+            if classifica[:1] != [caso.atteso]:
+                primi = ", ".join(articolo(id_) for id_ in classifica[:3])
+                errori.append(f"| {metodo} | {caso.domanda} | {articolo(caso.atteso or '')} | {primi} |")
+    return "\n".join(righe + errori) + "\n"
+
+
+def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, modello: str, casi: Sequence[Caso]) -> str:
+    """Citazioni e rifiuti del sistema intero, più tutte le risposte da rileggere a mano."""
+    risposte = [rispondi(conn, embedder, llm, c.domanda, c.data) for c in casi]
+    esiti = [Esito(c, r.testo, tuple(f.id for f in r.fonti)) for c, r in zip(casi, risposte, strict=True)]
+    righe = [
+        f"# Risposte ({date.today()})",
+        "",
+        f"Modello: `{modello}`.",
+        "",
+        "| Misura | Risultato |",
+        "| --- | --- |",
+    ]
+    righe += [f"| {nome} | {quanti} su {totale} |" for nome, (quanti, totale) in riepilogo(esiti).items()]
+    righe += ["", "## Tutte le risposte", "", "| Domanda | Data | Attesa | Ottenuta | Citati | Atteso trovato |"]
+    righe.append("| --- | --- | --- | --- | --- | --- |")
+    righe += [riga_risposta(c, r) for c, r in zip(casi, risposte, strict=True)]
+    return "\n".join(righe) + "\n"
+
+
+def riga_risposta(caso: Caso, risposta: Risposta) -> str:
+    citati = ", ".join(articolo(f.id) for f in risposta.fonti) or "nessuno"
+    # Se l'articolo atteso non era tra quelli trovati, l'errore è della ricerca e non dell'LLM.
+    trovato = "-" if caso.atteso is None else "sì" if caso.atteso in {c.id for c in risposta.trovati} else "no"
+    testo = " ".join(risposta.testo.split()).replace("|", "\\|")
+    return f"| {caso.domanda} | {caso.data} | {caso.risposta} | {testo} | {citati} | {trovato} |"
+
+
+def articolo(id_: str) -> str:
+    """ "servizi-digitali:art-30@2025-01-01" -> "art-30@2025" """
+    return id_.split(":")[-1][:-6]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Valuta la ricerca o le risposte dell'assistente")
+    parser.add_argument("cosa", choices=["ricerca", "risposte"])
+    cosa = parser.parse_args().cosa
+
+    impostazioni = Impostazioni()
+    casi, embedder = leggi_casi(DOMANDE), EmbedderE5()
+    with connetti(impostazioni.database_url) as conn:
+        if cosa == "ricerca":
+            testo = valuta_ricerca(conn, embedder, casi)
+        else:
+            testo = valuta_risposte(conn, embedder, crea_llm(impostazioni), impostazioni.llm_modello, casi)
+    RISULTATI.mkdir(parents=True, exist_ok=True)
+    (RISULTATI / f"{cosa}.md").write_text(testo, encoding="utf-8", newline="\n")
+    print(testo)
+
+
+if __name__ == "__main__":
+    main()

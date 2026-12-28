@@ -4,8 +4,6 @@ from collections.abc import Sequence
 from typing import Protocol
 
 import numpy as np
-from fastembed import TextEmbedding
-from fastembed.common.model_description import ModelSource, PoolingType
 
 MODELLO = "intfloat/multilingual-e5-small"
 DIMENSIONI = 384
@@ -26,6 +24,10 @@ class EmbedderE5:
     """
 
     def __init__(self) -> None:
+        # Import qui e non in cima: è lento, e i test con l'embedder finto non ne hanno bisogno.
+        from fastembed import TextEmbedding
+        from fastembed.common.model_description import ModelSource, PoolingType
+
         if MODELLO not in {m["model"] for m in TextEmbedding.list_supported_models()}:
             TextEmbedding.add_custom_model(
                 model=MODELLO,

@@ -44,7 +44,7 @@ class ServerFinto:
 @pytest.fixture
 def server() -> Iterator[ServerFinto]:
     finto = ServerFinto()
-    threading.Thread(target=finto.http.serve_forever, daemon=True).start()
+    threading.Thread(target=finto.http.serve_forever, args=(0.01,), daemon=True).start()
     yield finto
     finto.http.shutdown()
     finto.http.server_close()
@@ -111,3 +111,8 @@ def test_risposte_inutilizzabili(server, provider, stato, corpo):
     server.stato, server.corpo = stato, corpo
     with pytest.raises(ErroreLLM):
         crea_llm(impostazioni(provider, server.url)).rispondi("regole", "domanda")
+
+
+def test_senza_chiave_l_errore_e_chiaro():
+    with pytest.raises(ErroreLLM, match="manca LLM_API_KEY"):
+        crea_llm(Impostazioni.model_validate({"llm_api_key": None}))
