@@ -81,10 +81,10 @@ h1, h2, h3 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .scrivi input { flex: 1; min-width: 0; padding: 10px 16px; background: var(--foglio); border: 1px solid var(--riga); border-radius: 22px; }
 .scrivi button { padding: 10px 18px; background: var(--testo); color: var(--fondo); border: 0; border-radius: 22px; }
 .scrivi button:disabled { opacity: .6; cursor: wait; }
-.opzioni { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; margin-bottom: 10px; }
+.opzioni { display: grid; gap: 8px; margin-bottom: 10px; }
 .opzioni label { display: block; margin-bottom: 4px; font-size: 13px; color: var(--tenue); }
 .opzioni input { width: 100%; padding: 8px 10px; background: var(--foglio); border: 1px solid var(--riga); border-radius: 6px; }
-.opzioni p { grid-column: 1 / -1; font-size: 13px; color: var(--tenue); text-wrap: pretty; }
+.opzioni p { font-size: 13px; color: var(--tenue); text-wrap: pretty; }
 
 dialog { width: min(560px, calc(100vw - 32px)); max-height: 80vh; padding: 0; color: inherit; background: var(--foglio); border: 1px solid var(--riga); border-radius: 10px; }
 dialog::backdrop { background: rgb(0 0 0 / .45); }

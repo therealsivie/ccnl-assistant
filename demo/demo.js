@@ -8,7 +8,6 @@ const bottone = (testo, classe, premuto) => Object.assign(crea("button", testo, 
 const leggibile = (iso) => new Date(iso + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
 const anni = (v) => `${v.dal.slice(0, 4)}\u2011${v.al.slice(0, 4)}`;
 const comprende = (v, giorno) => v.dal <= giorno && giorno <= v.al;
-const oggi = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-GG
 const SUGGERITE = 4;
 
 let aperto; // il contratto della chat sullo schermo
@@ -80,11 +79,14 @@ function messaggio(c, chi, ...contenuto) {
 }
 
 // Il separatore delle chat, ma con il giorno a cui si riferisce la risposta: decide la versione del contratto
+function segnaGiorno(c, giorno) {
+  if (!giorno || c.giorno === giorno) return;
+  c.giorno = giorno;
+  c.filo.append(crea("p", `Contratto in vigore il ${leggibile(giorno)}`, "giorno"));
+}
+
 function domandaIn(c, testo, giorno) {
-  if (giorno && c.giorno !== giorno) {
-    c.giorno = giorno;
-    c.filo.append(crea("p", `Contratto in vigore il ${leggibile(giorno)}`, "giorno"));
-  }
+  segnaGiorno(c, giorno);
   return messaggio(c, "mia", crea("p", testo));
 }
 
@@ -121,20 +123,21 @@ function cerca(c, testo) {
   mostraDa(c, mia);
 }
 
-async function chiedi(c, domanda, giorno) {
-  const mia = domandaIn(c, domanda, giorno);
+async function chiedi(c, domanda) {
+  const mia = domandaIn(c, domanda);
   const attesa = messaggio(c, "sua", crea("p", "Leggo il contratto…", "attesa"));
   mostraDa(c, mia);
   $("invia").disabled = true;
-  let contenuto;
+  let contenuto, giorno;
   try {
     const r = await fetch("llm/chiedi.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contratto: c.id, domanda, data: giorno, ...(serveChiave && { chiave: $("chiave").value.trim() }) }),
+      body: JSON.stringify({ contratto: c.id, domanda, ...(serveChiave && { chiave: $("chiave").value.trim() }) }),
     });
     const dati = await r.json();
     if (!r.ok) throw new Error(dati.errore);
+    giorno = dati.data; // lo ricava il server dalla domanda: si mostra sempre, così un errore si vede
     const stato = dati.calcolata ? "Generata adesso, calcolata dal programma" : "Generata adesso";
     contenuto = [crea("p", dati.risposta), ...dati.fonti.map((f) => citazione(f.articolo ?? c.articoli[f.id], f.passaggi)), crea("small", stato, "stato")];
   } catch (errore) {
@@ -143,6 +146,7 @@ async function chiedi(c, domanda, giorno) {
   }
   $("invia").disabled = false;
   attesa.remove(); // un messaggio nuovo e non modificato, così lo annuncia anche chi legge lo schermo a voce
+  segnaGiorno(c, giorno);
   messaggio(c, "sua", ...contenuto);
   mostraDa(c, mia);
 }
@@ -214,7 +218,6 @@ function accendi(si) {
   $("opzioni").hidden = !si;
   $("invito").hidden = si || $("llm").hidden;
   $("suggerite").classList.toggle("nascoste", si);
-  $("data").disabled = !si;
   $("riga-chiave").hidden = !serveChiave;
   $("chiave").disabled = !si || !serveChiave;
   if (!si) $("chiave").value = ""; // la chiave vive solo in questo campo: niente cookie né localStorage
@@ -238,13 +241,12 @@ $("llm").onclick = $("invito").onclick = () => {
 };
 $("indietro").onclick = () => document.body.classList.remove("in-chat");
 $("chiudi").onclick = () => $("tutte").close();
-$("data").value = oggi;
 $("modulo").onsubmit = (e) => {
   e.preventDefault();
   const testo = $("testo").value.trim();
   if (testo.length < 3 || $("invia").disabled) return;
   $("testo").value = "";
-  acceso ? chiedi(aperto, testo, $("data").value) : cerca(aperto, testo);
+  acceso ? chiedi(aperto, testo) : cerca(aperto, testo);
 };
 contratti.forEach(prepara);
 apri(contratti[0]);

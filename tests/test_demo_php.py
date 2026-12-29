@@ -1,6 +1,7 @@
 """La demo online ha i controlli riscritti in PHP: qui si verifica che diano gli stessi risultati di Python."""
 
 import json
+import re
 import shutil
 import socket
 import subprocess
@@ -229,7 +230,7 @@ def test_risponde_con_la_fonte_e_solo_la_versione_in_vigore(sito):
     dati = sito.chiedi().json()
     assert dati["risposta"] == "Risposta."
     assert dati["fonti"][0]["id"] == PASTO
-    messaggio = ProviderFinto.ricevute[0]["messages"][0]["content"]
+    messaggio = ProviderFinto.ricevute[1]["messages"][0]["content"]
     assert PASTO in messaggio and "@2022-01-01" not in messaggio
     assert "segreta" not in sito.testo("configurazione.php") + sito.testo("contatore.php")
 
@@ -241,12 +242,12 @@ def test_la_chiave_di_chi_visita_si_usa_e_non_si_salva(sito, tmp_path):
     corpo = {"domanda": "Quanto vale il ticket?", "data": "2026-06-15"}
     risposta = sito.invia(corpo | {"chiave": chiave})
     assert risposta.json()["risposta"] == "Risposta."
-    assert ProviderFinto.chiavi == [chiave]
+    assert ProviderFinto.chiavi == [chiave, chiave]  # una per trovare gli articoli, una per rispondere
     assert chiave not in risposta.text
     assert {f.name: f.read_bytes() for f in tmp_path.iterdir()} == prima  # nessun file scritto
     assert sito.invia(corpo | {"chiave": "password"}).status_code == 422
     assert sito.invia(corpo).status_code == 503  # senza chiave
-    assert len(ProviderFinto.ricevute) == 1
+    assert len(ProviderFinto.ricevute) == 2
     ProviderFinto.risposte = [(401, {})]
     assert "non è valida" in sito.invia(corpo | {"chiave": chiave}).json()["errore"]
 
@@ -255,7 +256,7 @@ def test_citazione_inventata_si_richiede_e_poi_si_rifiuta(sito):
     sito.configura()
     ProviderFinto.risposte = [(200, esito(PASTO, "Frase inventata"))]
     assert sito.chiedi().json()["risposta"] == NON_LO_SO
-    assert len(ProviderFinto.ricevute) == 2
+    assert len(ProviderFinto.ricevute) == 3  # la ricerca e due tentativi
 
 
 def test_spento_o_senza_chiave_non_chiama_il_provider(sito):
@@ -267,11 +268,14 @@ def test_spento_o_senza_chiave_non_chiama_il_provider(sito):
     assert ProviderFinto.ricevute == []
 
 
-@pytest.mark.parametrize("limite", ["massimo_al_giorno", "massimo_al_mese", "massimo_per_persona"])
-def test_finito_il_limite_non_si_spende_piu(sito, limite):
-    sito.configura(**{limite: 2})
+# Una domanda sono due chiamate: i primi due limiti contano le chiamate, il terzo le domande
+@pytest.mark.parametrize(
+    ("limite", "quanti"), [("massimo_al_giorno", 4), ("massimo_al_mese", 4), ("massimo_per_persona", 2)]
+)
+def test_finito_il_limite_non_si_spende_piu(sito, limite, quanti):
+    sito.configura(**{limite: quanti})
     assert [sito.chiedi().status_code for _ in range(4)] == [200, 200, 503, 503]
-    assert len(ProviderFinto.ricevute) == 2
+    assert len(ProviderFinto.ricevute) == 4
 
 
 def test_contatore_rovinato_spegne_la_demo(sito, tmp_path):
@@ -287,7 +291,6 @@ def test_richieste_sbagliate_e_provider_guasto(sito):
     assert sito.chiedi(domanda="x" * 201).status_code == 422
     assert sito.chiedi(data="2026-02-30").status_code == 422
     assert sito.chiedi(headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
-    assert sito.chiedi(data="2030-01-01").json()["risposta"] == NON_LO_SO  # nessuna versione in vigore
     assert ProviderFinto.ricevute == []
     ProviderFinto.risposte = [(500, {})]
     risposta = sito.chiedi()
@@ -313,5 +316,40 @@ def test_un_contratto_lungo_si_cerca_prima_di_chiedere(sito, tmp_path):
     assert sito.testo("contratti/lungo.php") == ""  # il testo intero non si scarica
     for sconosciuto in ("altro", "../configurazione", "contratti/lungo"):
         assert sito.invia(corpo | {"contratto": sconosciuto}).status_code == 422
-    assert sito.invia(corpo | {"data": "2020-01-01"}).json()["risposta"] == NON_LO_SO
     assert len(ProviderFinto.ricevute) == 2
+
+
+@pytest.mark.parametrize(
+    ("giorno", "usato", "versione"),
+    [
+        (None, "2026-06-15", "2025-01-01"),  # la domanda non parla di date: vale oggi
+        ("2023-12-31", "2023-12-31", "2022-01-01"),
+        ("2023-02-30", "2026-06-15", "2025-01-01"),  # una data che non esiste non si usa
+        ("ieri", "2026-06-15", "2025-01-01"),
+        ("2035-01-01", "2035-01-01", None),  # nessun contratto: non si chiede nemmeno la risposta
+    ],
+)
+def test_il_giorno_viene_dalla_domanda(sito, giorno, usato, versione):
+    sito.configura()
+    scelta = {"riscritta": "buono pasto", "giorno": giorno, "articoli": []}
+    ProviderFinto.risposte = [(200, scelta), (200, esito("nessuno", "x", nel_testo=False))]
+    assert sito.chiedi().json()["data"] == usato
+    indice = ProviderFinto.ricevute[0]["messages"][0]["content"]
+    assert indice.startswith('Oggi: 2026-06-15\n\n<indice dal="2022-01-01" al="2024-12-31">')
+    risposte = [r["messages"][0]["content"] for r in ProviderFinto.ricevute[1:]]
+    assert len(risposte) == (1 if versione else 0)
+    for testo in risposte:  # mai articoli di due versioni insieme
+        assert f"Giorno a cui si riferisce la domanda: {usato}" in testo
+        assert set(re.findall(r'id="[^"@]+@([\d-]+)', testo)) == {versione}
+
+
+def test_una_tabella_delle_paghe_ha_il_suo_periodo_nell_indice(sito, tmp_path):
+    chunk = lungo()
+    tabella = replace(chunk[0], articolo="Tabella A", rubrica="Minimi", valido_al=date(2025, 6, 30))
+    (tmp_path / "contratti").mkdir()
+    (tmp_path / "contratti/lungo.php").write_text(prepara_testo([*chunk, tabella]), encoding="utf-8", newline="\n")
+    sito.configura()
+    sito.invia({"contratto": "lungo", "domanda": "Quanto prende un B3?", "data": "2026-06-15"})
+    indice = ProviderFinto.ricevute[0]["messages"][0]["content"]
+    assert indice.count("<indice dal=") == 1  # la tabella non è una versione del contratto
+    assert "Tabella A — Minimi (dal 2025-01-01 al 2025-06-30)" in indice

@@ -136,57 +136,81 @@ function interroga(array $c, object $istruzioni, string $sistema, object $schema
     return is_object($risposta) ? $risposta : null;
 }
 
-/** Gli articoli di un contratto validi quel giorno. Il filtro viene prima di tutto: le altre versioni non sono candidate. */
-function in_vigore(object $istruzioni, string $contratto, string $giorno): array
+/** Tutte le versioni di un contratto. */
+function carica(object $istruzioni, string $contratto): array
 {
     if ($contratto === INVENTATO) {
-        $articoli = (array) $istruzioni->articoli;
-    } else {
-        $testo = file_get_contents(__DIR__ . "/contratti/$contratto.php");
-        $articoli = [];
-        foreach (json_decode(substr($testo, strlen(PROTEZIONE)), false, 512, JSON_THROW_ON_ERROR) as $a) {
-            $a->indice = "{$a->titolo}\n{$a->nome} — {$a->rubrica}\n{$a->testo}";
-            $articoli[$a->id] = $a;
-        }
+        return (array) $istruzioni->articoli;
     }
-    return array_filter($articoli, fn($a) => $a->dal <= $giorno && $giorno <= $a->al);
+    $testo = file_get_contents(__DIR__ . "/contratti/$contratto.php");
+    $articoli = [];
+    foreach (json_decode(substr($testo, strlen(PROTEZIONE)), false, 512, JSON_THROW_ON_ERROR) as $a) {
+        $a->indice = "{$a->titolo}\n{$a->nome} — {$a->rubrica}\n{$a->testo}";
+        $articoli[$a->id] = $a;
+    }
+    return $articoli;
+}
+
+/** L'indice di ogni versione. Una tabella delle paghe dura meno del contratto: accanto ha il suo periodo. */
+function indici(array $articoli): string
+{
+    $periodi = [];
+    foreach ($articoli as $a) {
+        $periodi["$a->dal $a->al"] = [$a->dal, $a->al];
+    }
+    $compreso = fn($p, $in) => $in[0] <= $p[0] && $p[1] <= $in[1];
+    $versioni = array_filter($periodi, fn($p) => !array_filter($periodi, fn($altro) => $altro !== $p && $compreso($p, $altro)));
+    sort($versioni);
+    $testo = '';
+    foreach ($versioni as $v) {
+        $voci = [];
+        foreach ($articoli as $a) {
+            if ($compreso([$a->dal, $a->al], $v)) {
+                $suo = [$a->dal, $a->al] === $v ? '' : " (dal {$a->dal} al {$a->al})";
+                $voci[$a->articolo] = "{$a->articolo} — {$a->rubrica}$suo";
+            }
+        }
+        $testo .= "<indice dal=\"$v[0]\" al=\"$v[1]\">\n" . implode("\n", $voci) . "\n</indice>\n\n";
+    }
+    return $testo;
+}
+
+function data_valida(string $data): bool
+{
+    return preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D', $data, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
 }
 
 /**
+ * Il giorno a cui si riferisce la domanda e gli articoli da leggere.
  * Chi chiede dice "minimo tabellare", il contratto può dire "paga base conglobata": le sole parole non bastano.
  * L'LLM traduce la domanda e sceglie gli articoli anche dall'indice, per significato.
  */
-function trova(array $c, object $istruzioni, string $domanda, array $articoli): array
+function trova(array $c, object $istruzioni, string $domanda, string $oggi, array $articoli): array
 {
-    $indice = [];
-    foreach ($articoli as $a) {
-        $indice[$a->articolo] = "{$a->articolo} — {$a->rubrica}";
-    }
-    $messaggio = "<indice>\n" . implode("\n", $indice) . "\n</indice>\n\n<domanda>\n$domanda\n</domanda>";
+    $messaggio = "Oggi: $oggi\n\n" . indici($articoli) . "<domanda>\n$domanda\n</domanda>";
     $esito = interroga($c, $istruzioni, $istruzioni->sistema_ricerca, $istruzioni->schema_ricerca, $messaggio);
     $riscritta = is_string($esito->riscritta ?? null) ? $esito->riscritta : ''; // se manca si cerca con la sola domanda
     $scelti = is_array($esito->articoli ?? null) ? array_filter($esito->articoli, 'is_string') : [];
-    return cerca("$domanda $riscritta", $articoli, QUANTI, array_slice($scelti, 0, 6));
+    $giorno = is_string($esito->giorno ?? null) && data_valida($esito->giorno) ? $esito->giorno : $oggi;
+    // Il filtro sulla data viene prima della ricerca: gli articoli delle altre versioni non sono candidati
+    $in_vigore = array_filter($articoli, fn($a) => $a->dal <= $giorno && $giorno <= $a->al);
+    $lunghezza = array_sum(array_map(fn($a) => strlen($a->testo), $in_vigore));
+    if ($lunghezza > SENZA_RICERCA) {
+        $in_vigore = cerca("$domanda $riscritta", $in_vigore, QUANTI, array_slice($scelti, 0, 6));
+    }
+    return [$giorno, $in_vigore];
 }
 
-function rispondi(array $c, string $contratto, string $domanda, string $giorno): array
+function rispondi(array $c, string $contratto, string $domanda, string $oggi): array
 {
-    $rifiuto = ['risposta' => NON_LO_SO, 'calcolata' => false, 'fonti' => []];
-    $istruzioni = json_decode(file_get_contents(__DIR__ . '/istruzioni.json'));
-    $articoli = in_vigore($istruzioni, $contratto, $giorno);
-    if (!$articoli) {
-        return $rifiuto;
-    }
     // Con la propria chiave spende chi la mette: niente limiti nostri
     $paga = fn(int $domande) => $c['personale'] ? null : conta($c, $domande, 1);
-    $lunghezza = array_sum(array_map(fn($a) => strlen($a->testo), $articoli));
-    $con_ricerca = $lunghezza > SENZA_RICERCA;
-    if ($con_ricerca) {
-        $paga(1);
-        $articoli = trova($c, $istruzioni, $domanda, $articoli);
-        if (!$articoli) {
-            return $rifiuto;
-        }
+    $istruzioni = json_decode(file_get_contents(__DIR__ . '/istruzioni.json'));
+    $paga(1);
+    [$giorno, $articoli] = trova($c, $istruzioni, $domanda, $oggi, carica($istruzioni, $contratto));
+    $rifiuto = ['risposta' => NON_LO_SO, 'calcolata' => false, 'fonti' => [], 'data' => $giorno];
+    if (!$articoli) {
+        return $rifiuto;
     }
     $testi = '';
     foreach ($articoli as $id => $a) {
@@ -194,7 +218,7 @@ function rispondi(array $c, string $contratto, string $domanda, string $giorno):
     }
     $messaggio = "{$testi}Giorno a cui si riferisce la domanda: $giorno\n<domanda>\n$domanda\n</domanda>";
     for ($i = 0; $i < TENTATIVI; $i++) {
-        $paga($i === 0 && !$con_ricerca ? 1 : 0);
+        $paga(0);
         $esito = interroga($c, $istruzioni, $istruzioni->sistema, $istruzioni->schema, $messaggio);
         $conclusione = $esito ? concludi($esito, $articoli, $giorno) : null;
         if ($conclusione) {
@@ -203,7 +227,7 @@ function rispondi(array $c, string $contratto, string $domanda, string $giorno):
                 $a = $articoli[$f['id']];
                 $conclusione['fonti'][$n]['articolo'] = ['nome' => $a->nome, 'rubrica' => $a->rubrica, 'testo' => $a->testo];
             }
-            return $conclusione;
+            return $conclusione + ['data' => $giorno];
         }
     }
     return $rifiuto;
@@ -244,11 +268,12 @@ try {
         throw new Rifiuto("Per usare l'LLM serve una chiave.");
     }
     $domanda = is_string($richiesta->domanda ?? null) ? trim($richiesta->domanda) : '';
-    $giorno = is_string($richiesta->data ?? null) ? $richiesta->data : '';
+    // Il giorno in cui si fa la domanda. La pagina non lo manda: serve a scripts/prova_demo.py per ripetere le stesse prove
+    $oggi = is_string($richiesta->data ?? null) ? $richiesta->data : date('Y-m-d');
     if (mb_strlen($domanda) < 3 || mb_strlen($domanda) > 200) {
         invia(422, ['errore' => 'La domanda deve avere tra 3 e 200 caratteri.']);
     }
-    if (!preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D', $giorno, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+    if (!data_valida($oggi)) {
         invia(422, ['errore' => 'La data non è valida.']);
     }
     $contratto = is_string($richiesta->contratto ?? null) ? $richiesta->contratto : INVENTATO;
@@ -256,7 +281,7 @@ try {
     if ($contratto !== INVENTATO && !$noto) {
         invia(422, ['errore' => 'Questo contratto non è disponibile.']);
     }
-    invia(200, rispondi($c, $contratto, $domanda, $giorno) + ['data' => $giorno]);
+    invia(200, rispondi($c, $contratto, $domanda, $oggi));
 } catch (Rifiuto $e) {
     invia(503, ['errore' => $e->getMessage()]);
 } catch (Throwable $e) {
