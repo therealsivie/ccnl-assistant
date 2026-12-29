@@ -217,7 +217,7 @@ def risposte_della_demo(ccnl: str, chunk: Sequence[Chunk]) -> dict[tuple[str, st
         return {}
     per_id = {a.id: a for a in articoli_interi(chunk)}
     return {
-        (r["domanda"], r["data"]): Risposta(
+        (r["domanda"], r["chiesta"]): Risposta(
             r["risposta"],
             tuple(Fonte(per_id[f["id"]], tuple(f["passaggi"])) for f in r["fonti"]),
             (),

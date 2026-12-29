@@ -113,8 +113,16 @@ agreement calls "paga base nazionale conglobata". Citation checks and calculatio
 **It also reads the date from the question**, while in the app the user picks it. "In 2024" selects the agreement in force then; "I was hired in
 2020" must not. Code checks the date, filters the articles, and the chat shows the day used, so a wrong guess is visible.
 
-On the [data-processing questions](eval/risultati/demo-ced.md) the demo gave 18 correct answers of 18 and 4 correct refusals of 4, in one run
-made **before** it read dates by itself: it has to be measured again.
+One run through the demo, on the data-processing agreement:
+
+| Question set | Correct answers | Correct refusals |
+| --- | --- | --- |
+| [Same questions as the app](eval/risultati/demo-ced.md) | 18 of 18 | 4 of 4 |
+| [Questions that mention a period](eval/risultati/demo-date.md), written before the run | 7 of 8 | 2 of 2 |
+
+The day was understood correctly in all ten questions of the second set. The miss is "what was the voucher like under the previous agreement?":
+right day, but "I don't know". Outside these sets, a question about vouchers for remote work under the old agreement once got a "yes" pieced
+together from two real clauses, where the right answer was "I don't know"; two similar questions in the sets were refused correctly.
 The other three agreements have not been measured through the demo: their recorded answers come from the app.
 
 To pay for the visitors' questions, copy `demo/llm/configurazione.esempio.php` to `configurazione.php` and add a key. It stays on the server,
@@ -282,7 +290,9 @@ Updated by hand: new ideas go at the bottom of the right group.
 
 **Quality**
 
-- [ ] Measure the dates that the demo reads from the questions, and repeat the data-processing questions.
+- [x] Measure the dates that the demo reads from the questions, and repeat the data-processing questions.
+- [ ] Demo: answer questions about "the previous agreement", now sometimes refused although the day is right.
+- [ ] Refuse answers deduced by joining two clauses when neither gives the rule.
 - [ ] Measure commerce, domestic work and agencies through the demo.
 - [ ] Detect incomplete answers, such as paid leave without the hours that replace abolished holidays.
 - [ ] Get questions written by someone else, to have an independent check.

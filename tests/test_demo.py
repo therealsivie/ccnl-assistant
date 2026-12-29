@@ -38,7 +38,7 @@ def test_le_risposte_salvate_dalla_demo_ritrovano_gli_articoli(tmp_path, monkeyp
     chunk = leggi_cartella(Path("data"))
     assert demo.risposte_della_demo("prova", chunk) == {}
     fonte = {"id": chunk[0].id, "passaggi": ["frase"]}
-    salvata = {"domanda": "Vale?", "data": "2026-06-15", "risposta": "Sì.", "calcolata": False, "fonti": [fonte]}
+    salvata = {"domanda": "Vale?", "chiesta": "2026-06-15", "risposta": "Sì.", "calcolata": False, "fonti": [fonte]}
     (tmp_path / "demo-prova.json").write_text(json.dumps([salvata]), encoding="utf-8")
     risposta = demo.risposte_della_demo("prova", chunk)["Vale?", "2026-06-15"]
     assert risposta.testo == "Sì." and risposta.fonti[0].articolo.id == chunk[0].id
