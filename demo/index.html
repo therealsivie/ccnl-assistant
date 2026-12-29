@@ -34,6 +34,11 @@
         <label for="testo" id="etichetta">Cerca o scrivi la tua</label>
         <div class="campo"><input id="testo" type="text" minlength="3" maxlength="200" autocomplete="off"><button id="invia">Cerca</button></div>
         <div id="opzioni" hidden>
+          <div id="riga-chiave">
+            <label for="chiave">Chiave API di Anthropic</label>
+            <div class="campo"><input id="chiave" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" required></div>
+            <p class="nota">Viene usata solo per le tue domande e non viene salvata. Si cancella quando spegni l'LLM o chiudi la pagina.</p>
+          </div>
           <label for="data">Contratto in vigore il</label>
           <input id="data" type="date" required>
           <p class="nota">La domanda viene inviata ad Anthropic, che genera la risposta. Non scrivere dati personali.</p>

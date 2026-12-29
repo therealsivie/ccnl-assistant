@@ -11,6 +11,7 @@ let versione = versioni.at(-1);
 let aperta = null; // la domanda mostrata
 let estesa = false;
 let acceso = false; // l'LLM: lo accende chi visita, se il server lo permette
+let serveChiave = true; // falso se il server mette a disposizione la sua
 let turno = 0; // cambia a ogni scelta: una risposta in ritardo non copre quella che si sta leggendo
 
 // Stesse regole di retrieval.py: minuscole, niente parole comuni, niente vocali finali
@@ -180,7 +181,7 @@ async function chiedi(domanda, giorno) {
     const r = await fetch("llm/chiedi.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ domanda, data: giorno }),
+      body: JSON.stringify({ domanda, data: giorno, ...(serveChiave && { chiave: $("chiave").value.trim() }) }),
     });
     const dati = await r.json();
     if (!r.ok) throw new Error(dati.errore);
@@ -203,13 +204,18 @@ function accendi(si) {
   $("invia").textContent = si ? "Chiedi" : "Cerca";
   $("opzioni").hidden = !si;
   $("data").disabled = !si;
+  $("riga-chiave").hidden = !serveChiave;
+  $("chiave").disabled = !si || !serveChiave;
+  if (!si) $("chiave").value = ""; // la chiave vive solo in questo campo: niente cookie né localStorage
 }
 
-// L'interruttore compare solo se il server ha una chiave, è acceso e non ha finito le domande
+// L'interruttore compare solo se il server può chiamare l'LLM, e su una connessione protetta: di lì passa la chiave
 async function controllaLLM() {
   try {
     const r = await fetch("llm/chiedi.php");
-    $("interruttore").hidden = (await r.json()).acceso !== true;
+    const stato = await r.json();
+    serveChiave = stato.acceso !== true;
+    $("interruttore").hidden = !window.isSecureContext || (serveChiave && stato.chiave_personale !== true);
   } catch {} // senza PHP restano le risposte registrate
 }
 

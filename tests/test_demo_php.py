@@ -110,9 +110,11 @@ def test_php_e_python_danno_le_stesse_conclusioni():
 class ProviderFinto(BaseHTTPRequestHandler):
     risposte: list[tuple[int, dict[str, Any]]] = []
     ricevute: list[dict[str, Any]] = []
+    chiavi: list[str | None] = []
 
     def do_POST(self) -> None:
         self.ricevute.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
+        self.chiavi.append(self.headers["x-api-key"])
         stato, contenuto = self.risposte.pop(0) if len(self.risposte) > 1 else self.risposte[0]
         testo = json.dumps(contenuto, ensure_ascii=False)
         corpo = json.dumps({"stop_reason": "end_turn", "content": [{"type": "text", "text": testo}]}).encode()
@@ -135,7 +137,7 @@ def sito(tmp_path: Path) -> Iterator[Any]:
     for nome in ("chiedi.php", "controlli.php"):
         shutil.copy(RADICE / "demo/llm" / nome, tmp_path)
     (tmp_path / "istruzioni.json").write_text(json.dumps(istruzioni("finto", "high", CHUNK)), encoding="utf-8")
-    ProviderFinto.ricevute, ProviderFinto.risposte = [], [(200, esito(PASTO, TESTI[PASTO]))]
+    ProviderFinto.ricevute, ProviderFinto.chiavi, ProviderFinto.risposte = [], [], [(200, esito(PASTO, TESTI[PASTO]))]
     provider = ThreadingHTTPServer(("127.0.0.1", 0), ProviderFinto)
     Thread(target=provider.serve_forever, daemon=True).start()
     porta = porta_libera()
@@ -154,6 +156,9 @@ def sito(tmp_path: Path) -> Iterator[Any]:
 
         def chiedi(self, domanda: str = "Quanto vale il ticket?", data: str = "2026-06-15", **altro: Any):
             return client.post("/chiedi.php", json={"domanda": domanda, "data": data}, **altro)
+
+        def invia(self, corpo: dict[str, str]):
+            return client.post("/chiedi.php", json=corpo)
 
         def testo(self, nome: str) -> str:
             return client.get(f"/{nome}").text
@@ -180,6 +185,23 @@ def test_risponde_con_la_fonte_e_solo_la_versione_in_vigore(sito):
     messaggio = ProviderFinto.ricevute[0]["messages"][0]["content"]
     assert PASTO in messaggio and "@2022-01-01" not in messaggio
     assert "segreta" not in sito.testo("configurazione.php") + sito.testo("contatore.php")
+
+
+def test_la_chiave_di_chi_visita_si_usa_e_non_si_salva(sito, tmp_path):
+    sito.configura(acceso=False, chiave="")
+    chiave = "sk-ant-prova-1234567890"
+    prima = {f.name: f.read_bytes() for f in tmp_path.iterdir()}
+    corpo = {"domanda": "Quanto vale il ticket?", "data": "2026-06-15"}
+    risposta = sito.invia(corpo | {"chiave": chiave})
+    assert risposta.json()["risposta"] == "Risposta."
+    assert ProviderFinto.chiavi == [chiave]
+    assert chiave not in risposta.text
+    assert {f.name: f.read_bytes() for f in tmp_path.iterdir()} == prima  # nessun file scritto
+    assert sito.invia(corpo | {"chiave": "password"}).status_code == 422
+    assert sito.invia(corpo).status_code == 503  # senza chiave
+    assert len(ProviderFinto.ricevute) == 1
+    ProviderFinto.risposte = [(401, {})]
+    assert "non è valida" in sito.invia(corpo | {"chiave": chiave}).json()["errore"]
 
 
 def test_citazione_inventata_si_richiede_e_poi_si_rifiuta(sito):

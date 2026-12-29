@@ -90,9 +90,9 @@ mismatch, and two totals misprinted in the official PDF.
 [`demo/`](demo) is a page for any PHP hosting. It shows 54 recorded answers on the invented agreement; with the LLM off, a new question
 only finds similar questions and articles. `python scripts/demo.py` rebuilds its data from the stored answers and never calls the LLM.
 
-Visitors can switch the LLM on if the server allows it: copy `demo/llm/configurazione.esempio.php` to `configurazione.php`, add a key and
-set `acceso` to `true`. The key stays on the server, and daily, monthly and per-visitor limits stop the spending. The whole agreement
-fits in one request, so this version has no search step. Citation checks and calculations are rewritten in PHP;
+Visitors can switch the LLM on by pasting their own Anthropic key: it is sent with each question and never stored. To pay for them
+instead, copy `demo/llm/configurazione.esempio.php` to `configurazione.php` and add a key: it stays on the server, with daily, monthly and
+per-visitor limits. The whole agreement fits in one request, so this version has no search step. Citation checks and calculations are rewritten in PHP;
 [a test](tests/test_demo_php.py) compares them with the Python ones.
 
 ## Results

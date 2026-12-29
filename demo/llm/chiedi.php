@@ -1,6 +1,7 @@
 <?php
 // La demo con l'LLM acceso. GET dice se è disponibile, POST risponde a una domanda.
-// La chiave resta qui sul server: il browser non la vede mai.
+// La chiave la mette chi visita, per la sua domanda: passa di qui e non viene mai salvata né scritta nei log.
+// In alternativa ce n'è una sul server, in configurazione.php, con i limiti di spesa: il browser non la vede mai.
 
 require __DIR__ . '/controlli.php';
 
@@ -21,12 +22,17 @@ function invia(int $stato, array $dati): void
     exit;
 }
 
-function configurazione(): ?array
+function configurazione(): array
 {
     $file = __DIR__ . '/configurazione.php';
-    $c = is_file($file) ? require $file : null;
-    $pronta = is_array($c) && ($c['acceso'] ?? false) === true && ($c['chiave'] ?? '') !== '';
-    return $pronta && function_exists('curl_init') && function_exists('mb_strtolower') ? $c : null;
+    $c = is_file($file) ? require $file : [];
+    return is_array($c) ? $c : [];
+}
+
+/** Vero se il server mette a disposizione la sua chiave. */
+function accesa(array $c): bool
+{
+    return ($c['acceso'] ?? false) === true && ($c['chiave'] ?? '') !== '';
 }
 
 /** Un'impronta dell'indirizzo, diversa ogni giorno: serve a contare, non a riconoscere chi scrive. */
@@ -107,6 +113,9 @@ function interroga(array $c, object $istruzioni, string $messaggio): ?object
     ]);
     $corpo = curl_exec($curl);
     $stato = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    if ($stato === 401 && $c['personale']) {
+        throw new Rifiuto('La chiave non è valida. Controllala e riprova.');
+    }
     if ($stato !== 200) {
         error_log("demo ccnl: il provider LLM ha risposto $stato " . curl_error($curl)); // mai la chiave o la domanda
         throw new Rifiuto('Il servizio che genera le risposte non è disponibile. Riprova tra poco.');
@@ -138,7 +147,9 @@ function rispondi(array $c, string $domanda, string $giorno): array
     }
     $messaggio = "{$testi}Giorno a cui si riferisce la domanda: $giorno\n<domanda>\n$domanda\n</domanda>";
     for ($i = 0; $i < TENTATIVI; $i++) {
-        conta($c, $i === 0 ? 1 : 0, 1);
+        if (!$c['personale']) { // con la propria chiave spende chi la mette: niente limiti nostri
+            conta($c, $i === 0 ? 1 : 0, 1);
+        }
         $esito = interroga($c, $istruzioni, $messaggio);
         $conclusione = $esito ? concludi($esito, $articoli, $giorno) : null;
         if ($conclusione) {
@@ -154,10 +165,16 @@ $c = configurazione();
 $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 try {
     if ($metodo === 'GET') {
-        if ($c) {
-            conta($c, 0, 0);
+        $possibile = function_exists('curl_init') && function_exists('mb_strtolower');
+        $accesa = $possibile && accesa($c);
+        try {
+            if ($accesa) {
+                conta($c, 0, 0);
+            }
+        } catch (Rifiuto $e) {
+            $accesa = false;
         }
-        invia(200, ['acceso' => $c !== null]);
+        invia(200, ['acceso' => $accesa, 'chiave_personale' => $possibile]);
     }
     if ($metodo !== 'POST' || stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) {
         invia(405, ['errore' => 'Richiesta non valida.']);
@@ -165,10 +182,17 @@ try {
     if (!in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['same-origin', 'none'], true)) {
         invia(403, ['errore' => 'Richiesta non valida.']);
     }
-    if (!$c) {
-        throw new Rifiuto("L'LLM è spento.");
-    }
     $richiesta = json_decode(file_get_contents('php://input', false, null, 0, 5000));
+    $chiave = is_string($richiesta->chiave ?? null) ? trim($richiesta->chiave) : '';
+    $c['personale'] = $chiave !== '';
+    if ($c['personale']) {
+        if (!preg_match('/^sk-ant-[A-Za-z0-9_-]{10,250}$/D', $chiave)) {
+            invia(422, ['errore' => 'Questa non sembra una chiave Anthropic: inizia con sk-ant-.']);
+        }
+        $c['chiave'] = $chiave;
+    } elseif (!accesa($c)) {
+        throw new Rifiuto("Per usare l'LLM serve una chiave.");
+    }
     $domanda = is_string($richiesta->domanda ?? null) ? trim($richiesta->domanda) : '';
     $giorno = is_string($richiesta->data ?? null) ? $richiesta->data : '';
     if (mb_strlen($domanda) < 3 || mb_strlen($domanda) > 200) {
@@ -179,7 +203,7 @@ try {
     }
     invia(200, rispondi($c, $domanda, $giorno) + ['data' => $giorno]);
 } catch (Rifiuto $e) {
-    $metodo === 'GET' ? invia(200, ['acceso' => false]) : invia(503, ['errore' => $e->getMessage()]);
+    invia(503, ['errore' => $e->getMessage()]);
 } catch (Throwable $e) {
     error_log('demo ccnl: ' . get_class($e) . ' riga ' . $e->getLine());
     invia(500, ['errore' => "Qualcosa non ha funzionato. Le risposte registrate restano tutte."]);
