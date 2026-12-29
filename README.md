@@ -4,10 +4,10 @@ Chat with an Italian collective labour agreement (CCNL). Every answer **quotes t
 honest "I don't know". Dates and amounts are computed by code, not by the LLM. Pick an agreement and a
 date, and it answers from the version in force on that day.
 
-Example: the meal voucher is worth 8 euros today and was worth 7 in 2023. Same question, two dates, two different
-articles cited.
+Example, from the agreement for data-processing centres: the meal voucher is worth 8 euros today and was worth 6 in June 2025.
+Same question, two dates, two versions of the same article.
 
-![A chat about meal vouchers and notice periods: each answer quotes the clauses it relies on](docs/demo.png)
+[![The online demo: the voucher is 8 euros today and 6 in June 2025, the cited article opens, and a question the agreement does not cover gets "I don't know"](docs/demo.gif)](https://www.leonardosivieri.it/ccnl/)
 
 It has been measured on four real agreements: data-processing centres, commerce, domestic work and temporary work agencies
 ([results](#results)). **[Try the chat demo](https://www.leonardosivieri.it/ccnl/)** (in Italian): recorded answers need no key. [How it differs from the app](#online-demo).
@@ -24,6 +24,8 @@ docker compose up       # http://localhost:8000
 
 The first build downloads the embedding model (about 500 MB). The LLM can be Anthropic or any OpenAI-compatible API,
 including a local one: see [.env.example](.env.example).
+
+![A chat about meal vouchers and notice periods: each answer quotes the clauses it relies on](docs/demo.png)
 
 ## How it works
 
@@ -93,8 +95,6 @@ mismatch, and two totals misprinted in the official PDF.
 
 [`demo/`](demo) is a chat for any PHP hosting, with one conversation per agreement. It opens on recorded answers, free to browse. A
 visitor can switch the LLM on by pasting their own Anthropic key, which is sent with each question and never stored.
-
-![The demo: a list of agreements on the left, a chat with a quoted article on the right](docs/demo-online.png)
 
 ```bash
 php -S 127.0.0.1:8013 -t demo      # try it locally
