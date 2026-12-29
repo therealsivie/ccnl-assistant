@@ -238,12 +238,14 @@ def parole(testo: str) -> str:
 def compare(valore: str, testo: str) -> bool:
     """Vero se il valore è nel testo, in cifre o in lettere.
 
-    La valuta non conta: l'LLM scrive "1.649,30 euro", la tabella "€ 1.649,30".
+    Valuta e punto delle migliaia non contano: l'LLM scrive "1.649,30 euro", la tabella "€ 1649,30".
     """
     valore = re.sub(r"€|\beuro\b", "", valore, flags=re.IGNORECASE).strip()
     if not valore:
         return False
     if re.fullmatch(r"\d[\d.,]*", valore):
+        migliaia = r"(?<=\d)\.(?=\d{3}(?!\d))"
+        valore, testo = re.sub(migliaia, "", valore), re.sub(migliaia, "", testo)
         # Il numero intero: "649,30" non è in "11.649,30"
         if re.search(rf"(?<!\d)(?<!\d[.,]){re.escape(valore)}(?![.,]?\d)", testo):
             return True

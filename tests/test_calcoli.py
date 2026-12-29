@@ -112,3 +112,10 @@ def test_la_valuta_non_conta_ma_il_numero_si():
     assert not compare("1.649,31 euro", riga)
     assert not compare("649,30 euro", "| V | 11.649,30 |")
     assert not compare("euro", riga)
+
+
+def test_il_punto_delle_migliaia_non_conta():
+    assert compare("1.292,46 euro", "| IV | 1292,46 |")
+    assert compare("1292,46", "| IV | 1.292,46 |")
+    assert not compare("292,46", "| IV | 1.292,46 |")
+    assert not compare("1.292", "| IV | 1.292,46 |")

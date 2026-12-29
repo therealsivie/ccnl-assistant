@@ -8,6 +8,10 @@ Struttura attesa del documento:
     ## TITOLO IV — FERIE, PERMESSI E FESTIVITÀ
     ### Art. 30 — Ferie
     testo dell'articolo...
+    ### Tabella A — Minimi retributivi
+    Validità: dal 1 gennaio 2026 al 31 dicembre 2026
+
+Un articolo o una tabella può avere una sua riga "Validità", quando dura meno del contratto: le paghe cambiano prima.
 """
 
 import re
@@ -36,7 +40,7 @@ MAX_CARATTERI = 1200
 _DATA = rf"(\d+)°? ({'|'.join(MESI)}) (\d{{4}})"
 VALIDITA = re.compile(rf"^Validità: dal {_DATA} al {_DATA}", re.MULTILINE)
 NOME = re.compile(r"^# (.+)$", re.MULTILINE)
-ARTICOLO = re.compile(r"^### Art\. (\S+) — (.+)$", re.MULTILINE)
+ARTICOLO = re.compile(r"^### (?:Art\. )?((?<=Art\. )\S+|Tabella \S+) — (.+)$", re.MULTILINE)
 TITOLO = re.compile(r"^## (.+)$", re.MULTILINE)
 
 
@@ -46,7 +50,7 @@ class Chunk:
 
     ccnl: str  # es. "servizi-digitali"
     titolo: str  # es. "TITOLO IV — FERIE, PERMESSI E FESTIVITÀ"
-    articolo: str  # es. "30"
+    articolo: str  # es. "30", oppure "Tabella A"
     rubrica: str  # es. "Ferie"
     testo: str  # il corpo dell'articolo, senza la riga di intestazione
     valido_dal: date
@@ -60,15 +64,25 @@ class Chunk:
 
         Le parti di un articolo lungo aggiungono il loro numero: "...@2025-01-01#2".
         """
-        id_articolo = f"{self.ccnl}:art-{self.articolo}@{self.valido_dal.isoformat()}"
+        nome = self.articolo.lower().replace(" ", "-") if self.e_tabella else f"art-{self.articolo}"
+        id_articolo = f"{self.ccnl}:{nome}@{self.valido_dal.isoformat()}"
         return f"{id_articolo}#{self.parte}" if self.parte else id_articolo
+
+    @property
+    def e_tabella(self) -> bool:
+        return self.articolo.startswith("Tabella ")
+
+    @property
+    def etichetta(self) -> str:
+        """Come si cita: "Art. 30" oppure "Tabella A"."""
+        return self.articolo if self.e_tabella else f"Art. {self.articolo}"
 
     def testo_da_indicizzare(self) -> str:
         """Il testo usato per la ricerca: aggiunge titolo e rubrica al corpo.
 
         Così un articolo che dice solo "26 giorni" porta con sé anche la parola "ferie".
         """
-        return f"{self.titolo}\nArt. {self.articolo} — {self.rubrica}\n{self.testo}"
+        return f"{self.titolo}\n{self.etichetta} — {self.rubrica}\n{self.testo}"
 
 
 def pulisci(testo: str) -> str:
@@ -138,7 +152,8 @@ def chunk_per_articolo(testo: str, ccnl: str) -> list[Chunk]:
     Solleva ValueError se una parte del documento andrebbe persa: un articolo che manca in silenzio
     diventa un "non lo so" sbagliato.
     """
-    valido_dal, valido_al = leggi_validita(testo)
+    # Solo l'inizio: più avanti possono esserci le validità dei singoli articoli
+    periodo = leggi_validita(TITOLO.split(testo)[0])
     controlla_struttura(testo)
     trovato = NOME.search(testo)
     nome = trovato[1] if trovato else ccnl
@@ -149,8 +164,12 @@ def chunk_per_articolo(testo: str, ccnl: str) -> list[Chunk]:
     for titolo, corpo_titolo in zip(titoli[1::2], titoli[2::2], strict=True):
         articoli = ARTICOLO.split(corpo_titolo)
         for numero, rubrica, corpo in zip(articoli[1::3], articoli[2::3], articoli[3::3], strict=True):
-            parti = dividi(corpo.strip())
+            corpo = corpo.strip()
+            dal, al = leggi_validita(corpo) if corpo.startswith("Validità:") else periodo
+            if not periodo[0] <= dal <= al <= periodo[1]:
+                raise ValueError(f"{numero}: la validità dal {dal} al {al} è fuori da quella del contratto")
+            parti = dividi(corpo)
             for i, parte in enumerate(parti, start=1):
                 numero_parte = i if len(parti) > 1 else 0
-                chunk.append(Chunk(ccnl, titolo, numero, rubrica, parte, valido_dal, valido_al, numero_parte, nome))
+                chunk.append(Chunk(ccnl, titolo, numero, rubrica, parte, dal, al, numero_parte, nome))
     return chunk

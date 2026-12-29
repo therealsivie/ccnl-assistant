@@ -46,3 +46,29 @@ def test_versioni_sovrapposte(tmp_path):
     scrivi(tmp_path, "commercio-2027-2029", validita="dal 1 dicembre 2027 al 31 dicembre 2029")
     with pytest.raises(ValueError, match="si sovrappongono"):
         leggi_cartella(tmp_path)
+
+
+PAGHE = "### Tabella {} — Minimi\n\nValidità: {}\n\n| Livello | Mese |\n| --- | --- |\n| B | {} |"
+
+
+def test_una_tabella_puo_valere_meno_del_contratto(conn, embedder, tmp_path):
+    tabelle = [
+        PAGHE.format("A", "dal 1 gennaio 2025 al 31 dicembre 2025", "983,16"),
+        PAGHE.format("B", "dal 1 gennaio 2026 al 31 dicembre 2026", "1.003,16"),
+    ]
+    scrivi(tmp_path, "colf-2025-2027", "\n\n".join([ARTICOLO, *tabelle]))
+    carica(conn, embedder, tmp_path)
+
+    def in_vigore(giorno):
+        return {c.id for c in cerca(conn, embedder, ["minimi livello B ferie"], "colf", giorno)}
+
+    ferie = "colf:art-1@2025-01-01"
+    assert in_vigore(date(2025, 12, 31)) == {ferie, "colf:tabella-a@2025-01-01"}
+    assert in_vigore(date(2026, 1, 1)) == {ferie, "colf:tabella-b@2026-01-01"}
+    assert in_vigore(date(2027, 1, 1)) == {ferie}  # scaduta: meglio "non lo so" della paga vecchia
+
+
+def test_una_tabella_fuori_dal_contratto_si_ferma(tmp_path):
+    scrivi(tmp_path, "colf-2025-2027", PAGHE.format("A", "dal 1 gennaio 2028 al 31 dicembre 2028", "9"))
+    with pytest.raises(ValueError, match="Tabella A: la validità .* è fuori"):
+        leggi_cartella(tmp_path)

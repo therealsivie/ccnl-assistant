@@ -176,7 +176,7 @@ function mostraFonte(fonte) {
   const nome = ` ${fonte.rubrica}${fonte.parte ? `, parte ${fonte.parte}` : ""}`;
   const pulita = (frase) => frase.replace(/^[\s|•-]+|[\s|;]+$/g, "").replace(/\s*\|\s*/g, ", ");
   const validita = `Valido dal ${leggibile(fonte.valido_dal)} al ${leggibile(fonte.valido_al)}. Apri per leggere l'articolo.`;
-  riga.append(crea("strong", `Art. ${fonte.articolo}`), nome, ...fonte.passaggi.map((frase) => crea("q", pulita(frase))), crea("small", validita));
+  riga.append(crea("strong", fonte.articolo.startsWith("Tabella") ? fonte.articolo : `Art. ${fonte.articolo}`), nome, ...fonte.passaggi.map((frase) => crea("q", pulita(frase))), crea("small", validita));
   const corpo = crea("div", "", "corpo");
   corpo.append(...corpoArticolo(fonte.testo));
   dettagli.append(riga, corpo);

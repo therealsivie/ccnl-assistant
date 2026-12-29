@@ -2,12 +2,13 @@
 
 import re
 from collections.abc import Iterable
+from datetime import date
 from itertools import pairwise
 from pathlib import Path
 
 import psycopg
 
-from ccnl_assistant.chunking import Chunk, chunk_per_articolo, pulisci
+from ccnl_assistant.chunking import TITOLO, Chunk, chunk_per_articolo, leggi_validita, pulisci
 from ccnl_assistant.config import Impostazioni
 from ccnl_assistant.db import connetti, sostituisci_chunk
 from ccnl_assistant.embeddings import Embedder, EmbedderE5
@@ -16,10 +17,13 @@ from ccnl_assistant.embeddings import Embedder, EmbedderE5
 def leggi_cartella(cartella: Path) -> list[Chunk]:
     """Legge i file <ccnl>-<anno>-<anno>.md: gli anni distinguono le versioni dello stesso contratto."""
     chunk: list[Chunk] = []
+    versioni: list[tuple[str, date, date]] = []
     for file in sorted(cartella.glob("*.md")):
         ccnl = re.sub(r"-\d{4}-\d{4}$", "", file.stem)
         try:
-            nuovi = chunk_per_articolo(pulisci(file.read_text(encoding="utf-8")), ccnl)
+            testo = pulisci(file.read_text(encoding="utf-8"))
+            nuovi = chunk_per_articolo(testo, ccnl)
+            versioni.append((ccnl, *leggi_validita(TITOLO.split(testo)[0])))
         except ValueError as errore:
             raise ValueError(f"{file.name}: {errore}") from errore
         if not nuovi:
@@ -27,14 +31,13 @@ def leggi_cartella(cartella: Path) -> list[Chunk]:
         chunk += nuovi
     if not chunk:
         raise ValueError(f"nessun contratto trovato in {cartella}")
-    controlla_versioni(chunk)
+    controlla_versioni(versioni)
     return chunk
 
 
-def controlla_versioni(chunk: Iterable[Chunk]) -> None:
+def controlla_versioni(versioni: Iterable[tuple[str, date, date]]) -> None:
     """Due versioni dello stesso contratto valide lo stesso giorno darebbero due risposte diverse."""
-    versioni = sorted({(c.ccnl, c.valido_dal, c.valido_al) for c in chunk})
-    for (ccnl, dal, al), (altro, dal_dopo, _) in pairwise(versioni):
+    for (ccnl, dal, al), (altro, dal_dopo, _) in pairwise(sorted(versioni)):
         if ccnl == altro and dal_dopo <= al:
             raise ValueError(f"{ccnl}: le versioni dal {dal} e dal {dal_dopo} si sovrappongono")
 
