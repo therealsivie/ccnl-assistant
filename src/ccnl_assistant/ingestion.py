@@ -130,10 +130,13 @@ class Documento:
 # --- Struttura ---
 
 
+SUFFISSO = r"(?:bis|ter|quater|\w{2,6}ies|\w{0,5}dec[ei]m)"  # 11bis, 11novies, 11duodecim
+
 # "Art. 198 – Congedo parentale", "Art. 30 (Ferie)": maiuscola e separatore escludono quasi tutti i rinvii nel testo
-SEMBRA_ARTICOLO = re.compile(
-    r"(?:Art\.?|Articolo|ART\.?|ARTICOLO) ?\d+(?:[ -]?(?:bis|ter|quater|\w{2,6}ies))? ?[–—(-] ?[A-ZÀ-Ù]"
-)
+SEMBRA_ARTICOLO = re.compile(rf"(?:Art\.?|Articolo|ART\.?|ARTICOLO) ?\d+(?:[ -]?{SUFFISSO})? ?[–—(-] ?[A-ZÀ-Ù]")
+
+# "Art. 5 - Assunzione . . . . . . 15": una voce dell'indice, non un articolo
+VOCE_INDICE = re.compile(r"(?:\. ?){5}")
 
 
 def trova_struttura(righe: Sequence[Riga], llm: LLM) -> StrutturaLLM:
@@ -187,6 +190,9 @@ def unisci_tabelle(tabelle: Sequence[RigheTabella], quante_righe: int) -> list[R
 
 
 SUFFISSI = ["", "bis", "ter", "quater", "quinquies", "sexies", "septies", "octies", "novies", "decies"]
+SUFFISSI += ["undecies", "duodecies"]
+# Alcuni contratti usano le forme latine
+FORME_LATINE = {"decem": "decies", "undecim": "undecies", "duodecim": "duodecies"}
 
 
 def normalizza_numero(numero: str) -> str:
@@ -199,7 +205,7 @@ def ordine(numero: str) -> tuple[int, int, str]:
     trovato = re.fullmatch(r"(\d+)([a-z]*)", numero)
     if trovato is None:
         raise ValueError(f"numero di articolo non valido: {numero!r}")
-    suffisso = trovato[2]
+    suffisso = FORME_LATINE.get(trovato[2], trovato[2])
     return int(trovato[1]), SUFFISSI.index(suffisso) if suffisso in SUFFISSI else len(SUFFISSI), suffisso
 
 
@@ -234,7 +240,7 @@ def scegli_sequenza(candidati: Sequence[tuple[str, int]]) -> list[int]:
     return scelti[::-1]
 
 
-NUMERO_ARTICOLO = re.compile(r"^\W*art(?:icolo)?\b\W*\d+(?:\W{0,3}(?:bis|ter|\w{2,6}ies|quater)\b)?", re.IGNORECASE)
+NUMERO_ARTICOLO = re.compile(rf"^\W*art(?:icolo)?\b\W*\d+(?:\W{{0,3}}{SUFFISSO}\b)?", re.IGNORECASE)
 ETICHETTA_STATO = re.compile(r"^\W*(?:articolo|titolo)?\s*\b(?:invariato|modificato|nuovo|abrogato)\b", re.IGNORECASE)
 
 
@@ -250,9 +256,10 @@ def separa_intestazione(testo: str, rubrica: str) -> tuple[str, str] | None:
         if trovata is None:
             return None
         fine = trovata.end()
-        # La parentesi aperta dentro la rubrica va chiusa: "Permessi (ROL"
-        if trovata[0].count("(") > trovata[0].count(")") and resto[fine : fine + 1] == ")":
-            fine += 1
+        # La parentesi aperta dentro la rubrica va chiusa: "Permessi (ROL", "Trattamento (T.F.R"
+        chiusura = re.match(r"\.?\)", resto[fine:])
+        if chiusura and trovata[0].count("(") > trovata[0].count(")"):
+            fine += chiusura.end()
         rubrica, resto = resto[trovata.start() : fine], resto[fine:]
     resto = ETICHETTA_STATO.sub("", resto, count=1)
     return " ".join(rubrica.split()), re.sub(r"^[\s).:;,\-–—]+", "", resto)
@@ -279,6 +286,8 @@ def scegli_articoli(righe: Sequence[Riga], intestazioni: Sequence[Intestazione])
             cifre = re.match(r"\d+", i.numero)
             if cifre is None or not re.search(rf"(?<!\d){cifre[0]}(?!\d)", testo):
                 continue  # l'LLM ha indicato una riga che non è un articolo: resta testo
+            if VOCE_INDICE.search(testo):
+                continue
         candidati.append(i)
 
     articoli = [i for i in candidati if i.tipo == "articolo"]
@@ -315,7 +324,7 @@ def scegli_articoli(righe: Sequence[Riga], intestazioni: Sequence[Intestazione])
 
     tagli: list[Taglio] = []
     titolo = ""
-    precedente = -1
+    precedente: Intestazione | None = None
     for scelto, prossimo in zip(scelti, [*[s.riga for s in scelti[1:]], fine_contratto], strict=True):
         inizio, titolo_nuovo, premessa = _titolo_prima(righe, candidati, precedente, scelto.riga)
         if titolo_nuovo:
@@ -327,28 +336,49 @@ def scegli_articoli(righe: Sequence[Riga], intestazioni: Sequence[Intestazione])
                 f"pag. {righe[premessa[0]].pagina}: premessa del titolo, messa all'inizio dell'art. {scelto.numero}"
             )
         tagli.append(Taglio(scelto, prossimo, titolo, premessa if tagli else None))
-        precedente = scelto.riga
+        precedente = scelto
     return tagli, dubbi
 
 
 TITOLO_ESPLICITO = re.compile(r"^(TITOLO|PARTE|SEZIONE|CAPO)\s+([IVXLC]+|\d+|[A-Z][a-z]+)\b\W*", re.IGNORECASE)
 MAX_TITOLO = 250  # caratteri
+MAX_TITOLO_SENZA_NUMERO = 80
+
+
+def _prima_parola(riga: Riga) -> str:
+    return riga.testo.split(maxsplit=1)[0].lower() if riga.testo.strip() else ""
+
+
+def _senza_testo(righe: Sequence[Riga], articolo: Intestazione, fine: int) -> bool:
+    """Vero se tra l'intestazione e `fine` manca il testo che l'articolo dovrebbe avere."""
+    if articolo.stato in ("invariato", "abrogato"):
+        return False  # nei rinnovi questi articoli sono solo nominati
+    diviso = separa_intestazione(_testo(righe, articolo.riga, fine), articolo.rubrica)
+    return diviso is not None and not diviso[1].strip()
 
 
 def _titolo_prima(
-    righe: Sequence[Riga], candidati: Sequence[Intestazione], da: int, a: int
+    righe: Sequence[Riga], candidati: Sequence[Intestazione], precedente: Intestazione | None, a: int
 ) -> tuple[int, str, tuple[int, int] | None]:
     """Il titolo che sta tra due articoli: dove inizia, come si chiama e l'eventuale testo prima dell'articolo.
 
     L'LLM scambia per titoli anche i sottotitoli dentro un articolo. Un titolo vero o lo dice ("TITOLO IV"),
     o è seguito subito da un articolo. Tutto il resto rimane testo dell'articolo precedente.
     """
+    da = precedente.riga if precedente else -1
     titoli = [t for t in candidati if t.tipo == "titolo" and da < t.riga < a]
+    if precedente and titoli and _senza_testo(righe, precedente, titoli[0].riga):
+        # "Art. 41 - Diritti sindacali / Parte I / ... / Parte II": sono le parti dell'articolo, non del contratto
+        parte = _prima_parola(righe[titoli[0].riga])
+        titoli = [t for t in titoli[1:] if _prima_parola(righe[t.riga]) != parte]
     for t in titoli:
         intero = _testo(righe, t.riga, a)
+        esplicito = TITOLO_ESPLICITO.match(intero)
+        if not esplicito and len(intero) > MAX_TITOLO_SENZA_NUMERO and intero.endswith("."):
+            continue  # una frase intera, per esempio una norma transitoria: è testo dell'articolo
         if len(intero) <= MAX_TITOLO:
             return t.riga, TITOLO_ESPLICITO.sub(lambda m: f"{m[1]} {m[2]} — ", intero).removesuffix(" — "), None
-        if TITOLO_ESPLICITO.match(intero):
+        if esplicito:
             fine = t.ultima_riga + 1
             while fine < a and righe[fine].testo and righe[fine].testo.isupper():
                 fine += 1  # il nome del titolo, in maiuscolo su più righe

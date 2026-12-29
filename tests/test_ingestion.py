@@ -63,6 +63,12 @@ def test_la_sequenza_esclude_indice_rinvii_e_allegati():
     assert scegli_sequenza([*indice, *contratto, *allegato]) == [4, 5, 7, 8]
 
 
+def test_i_suffissi_latini_restano_in_ordine():
+    # In ordine alfabetico "duodecim" verrebbe prima di "undecim" e l'articolo andrebbe perso
+    numeri = ["11", "11bis", "11novies", "11decem", "11undecim", "11duodecim", "12"]
+    assert scegli_sequenza([(n, 900) for n in numeri]) == list(range(len(numeri)))
+
+
 @pytest.mark.parametrize(
     ("riga", "rubrica", "attese"),
     [
@@ -70,6 +76,8 @@ def test_la_sequenza_esclude_indice_rinvii_e_allegati():
         ("Art 24 (Durata dell'apprendistato)", "Durata dell'apprendistato", ("Durata dell'apprendistato", "")),
         ("Art. 54-bis (Periodo di prova) – Articolo Nuovo", "Periodo di prova", ("Periodo di prova", "")),
         ("Articolo 5 - Ferie. Il lavoratore riposa.", "FERIE", ("Ferie", "Il lavoratore riposa.")),
+        ("Articolo 11-duodecim - Indennità", "Indennità", ("Indennità", "")),
+        ("Art. 41 - Fine rapporto (T.F.R.)", "Fine rapporto (T.F.R.)", ("Fine rapporto (T.F.R.)", "")),
         ("Art. 7 (Nuovo orario)", "Nuovo orario", ("Nuovo orario", "")),
         ("Art. 30 (Ferie)", "Permessi", None),  # inventata dall'LLM
     ],
@@ -258,3 +266,66 @@ def test_dal_pdf_al_file_caricabile(tmp_path):
     assert "31 dicembre 2027" in durata.testo
     with pytest.raises(ValueError, match="esiste già"):  # mai sovrascrivere senza dirlo
         esegui(argomenti, llm)
+
+
+def intesta(riga: int, tipo: str, numero: str = "", rubrica: str = "", stato: str = "testo_completo") -> Intestazione:
+    return Intestazione.model_validate(
+        {"riga": riga, "ultima_riga": riga, "tipo": tipo, "numero": numero, "rubrica": rubrica, "stato": stato}
+    )
+
+
+def test_le_parti_di_un_articolo_non_sono_titoli():
+    testo = [
+        "Art. 1 - Diritti sindacali",
+        "Parte I",
+        "Permessi retribuiti fino a 24 giornate.",
+        "Parte II",
+        "Assemblee in azienda.",
+        "Art. 2 - Appalti",
+        "Regole sugli appalti.",
+    ]
+    intestazioni = [
+        intesta(0, "articolo", "1", "Diritti sindacali"),
+        intesta(1, "titolo"),
+        intesta(3, "titolo"),
+        intesta(5, "articolo", "2", "Appalti"),
+    ]
+    articoli, _ = converti(testo, intestazioni)
+    assert [a.numero for a in articoli] == ["1", "2"]
+    assert "24 giornate" in articoli[0].testo and "Assemblee" in articoli[0].testo
+    assert articoli[1].testo == "Regole sugli appalti." and articoli[1].titolo == ""
+
+
+def test_dopo_un_articolo_invariato_il_titolo_resta_un_titolo():
+    testo = ["Art. 1 - Ferie", "TITOLO II ORARIO", "Art. 2 - Orario", "40 ore."]
+    intestazioni = [
+        intesta(0, "articolo", "1", "Ferie", "invariato"),
+        intesta(1, "titolo"),
+        intesta(2, "articolo", "2", "Orario"),
+    ]
+    articoli, _ = converti(testo, intestazioni)
+    assert articoli[-1].titolo == "TITOLO II — ORARIO"
+
+
+def test_una_norma_transitoria_resta_nel_suo_articolo():
+    norma = "Per gli impiegati in servizio alla data del 1° aprile 1975 viene mantenuto lo scaglione di 25 giorni."
+    testo = ["Art. 1 - Ferie", "Spettano 22 giorni.", "Norma transitoria", norma, "Art. 2 - Orario", "40 ore."]
+    intestazioni = [
+        intesta(0, "articolo", "1", "Ferie"),
+        intesta(2, "titolo"),
+        intesta(4, "articolo", "2", "Orario"),
+    ]
+    articoli, _ = converti(testo, intestazioni)
+    assert norma in articoli[0].testo
+    assert articoli[1].titolo == ""
+
+
+def test_una_voce_dell_indice_non_e_un_articolo():
+    testo = [
+        "Art. 1 - Ferie . . . . . . . . . . . 14",
+        "Un indice con molto testo, più lungo di quello dell'articolo vero e proprio.",
+        "Art. 1 - Ferie",
+        "Spettano 22 giorni.",
+    ]
+    articoli, _ = converti(testo, [intesta(0, "articolo", "1", "Ferie"), intesta(2, "articolo", "1", "Ferie")])
+    assert [a.testo for a in articoli] == ["Spettano 22 giorni."]
