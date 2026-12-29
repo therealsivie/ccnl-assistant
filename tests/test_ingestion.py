@@ -1,7 +1,7 @@
 from argparse import Namespace
 from dataclasses import replace
 from datetime import date
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 from test_pdf import scritta, scrivi_pdf
@@ -21,6 +21,7 @@ from ccnl_assistant.ingestion import (
     scegli_articoli,
     scegli_sequenza,
     separa_intestazione,
+    trova_struttura,
     trova_validita,
 )
 from ccnl_assistant.load import leggi_cartella
@@ -94,6 +95,25 @@ def test_il_testo_viene_dal_pdf():
         ("TITOLO II — PAGA", "2", "Paga", "9 euro."),
     ]
     assert dubbi == []
+
+
+def test_un_articolo_saltato_dall_llm_viene_richiesto():
+    righe = [Riga(t, 1) for t in ["Art. 1 (Ferie)", "26 giorni.", "art. 9 del codice.", "Art. 2 – Paga", "9 euro."]]
+    prima, seconda = voce(0, "articolo", "1", "Ferie"), voce(3, "articolo", "2", "Paga")
+
+    class Distratto:
+        messaggi: ClassVar[list[str]] = []
+
+        def genera(self, sistema: str, messaggio: str, forma: type) -> Any:
+            self.messaggi.append(messaggio)
+            return StrutturaLLM(intestazioni=[prima] if len(self.messaggi) == 1 else [prima, seconda], tabelle=[])
+
+    struttura = trova_struttura(righe, Distratto())
+    assert [i.numero for i in struttura.intestazioni] == ["1", "2"]
+    assert "saltate: 3." in Distratto.messaggi[1]
+    # Se manca anche la seconda volta, almeno lo dice
+    _, dubbi = scegli_articoli(righe, [prima])
+    assert "sembra un articolo" in dubbi[0]
 
 
 def test_un_sottotitolo_scambiato_per_titolo_non_taglia_l_articolo():
@@ -189,6 +209,12 @@ def test_una_modifica_parziale_tiene_il_vecchio_testo_e_lo_segnala():
     risultato, dubbi = rinnova(Articolo("2", "", "Paga", modifica, "modifica_parziale"))
     assert "7 euro." in risultato["2"] and modifica in risultato["2"]
     assert any("da coordinare" in d for d in dubbi)
+
+
+def test_il_testo_soppresso_tra_quadre_sparisce_solo_se_era_nel_vecchio():
+    risultato, dubbi = rinnova(Articolo("1", "", "Ferie", "[26 giorni] 28 giorni, [salvo accordi locali] l'anno."))
+    assert risultato["1"] == "Ferie: 28 giorni, [salvo accordi locali] l'anno."
+    assert ["tolto" in d for d in dubbi] == [True, False]
 
 
 def test_un_articolo_invariato_che_non_esiste_e_segnalato():

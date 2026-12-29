@@ -130,6 +130,12 @@ class Documento:
 # --- Struttura ---
 
 
+# "Art. 198 – Congedo parentale", "Art. 30 (Ferie)": maiuscola e separatore escludono quasi tutti i rinvii nel testo
+SEMBRA_ARTICOLO = re.compile(
+    r"(?:Art\.?|Articolo|ART\.?|ARTICOLO) ?\d+(?:[ -]?(?:bis|ter|quater|\w{2,6}ies))? ?[–—(-] ?[A-ZÀ-Ù]"
+)
+
+
 def trova_struttura(righe: Sequence[Riga], llm: LLM) -> StrutturaLLM:
     """Interroga l'LLM una finestra alla volta e riunisce i risultati."""
 
@@ -139,7 +145,22 @@ def trova_struttura(righe: Sequence[Riga], llm: LLM) -> StrutturaLLM:
             f"{i}: [tabella già riconosciuta]" if r.tabella else f"{i}: {r.testo}"
             for i, r in enumerate(righe[inizio : fine + CONTESTO], inizio)
         )
-        esito = llm.genera(SISTEMA_STRUTTURA, f"<testo>\n{testo}\n</testo>", StrutturaLLM)
+        messaggio = f"<testo>\n{testo}\n</testo>"
+        esito = llm.genera(SISTEMA_STRUTTURA, messaggio, StrutturaLLM)
+        # L'LLM a volte salta un articolo, che finirebbe in silenzio dentro quello prima: il codice ricontrolla
+        viste = {i.riga for i in esito.intestazioni}
+        saltate = [
+            i
+            for i, r in enumerate(righe[inizio:fine], inizio)
+            if i not in viste and not r.tabella and SEMBRA_ARTICOLO.match(r.testo)
+        ]
+        if saltate:
+            messaggio += (
+                "\n\nIn una prima lettura queste righe, che sembrano inizi di articolo, erano state saltate: "
+                f"{', '.join(map(str, saltate))}. Controllale e rispondi di nuovo con l'elenco completo."
+            )
+            seconda = llm.genera(SISTEMA_STRUTTURA, messaggio, StrutturaLLM)
+            esito.intestazioni += [i for i in seconda.intestazioni if i.riga in saltate]
         return StrutturaLLM(
             intestazioni=[i for i in esito.intestazioni if inizio <= i.riga < fine],
             tabelle=[t for t in esito.tabelle if inizio <= t.prima_riga < fine],
@@ -284,6 +305,13 @@ def scegli_articoli(righe: Sequence[Riga], intestazioni: Sequence[Intestazione])
     for a in scartati:
         if scelti[0].riga < a.riga < ultimo:
             dubbi.append(f"pag. {righe[a.riga].pagina}: 'Art. {a.numero}' è fuori sequenza, resta nell'articolo prima")
+
+    viste = {i.riga for i in candidati}
+    for n in range(scelti[0].riga, fine_contratto):
+        if n not in viste and not righe[n].tabella and SEMBRA_ARTICOLO.match(righe[n].testo):
+            dubbi.append(
+                f"pag. {righe[n].pagina}: '{righe[n].testo[:60]}' sembra un articolo, ma è rimasto dentro quello prima"
+            )
 
     tagli: list[Taglio] = []
     titolo = ""
@@ -486,6 +514,31 @@ def simili(a: str, b: str) -> bool:
     return SequenceMatcher(None, parole(a), parole(b)).ratio() >= 0.85
 
 
+QUADRE = re.compile(r" ?\[([^\[\]]+)\]")
+
+
+def togli_soppresso(nuovo: Articolo, vecchio: Articolo) -> tuple[str, list[str]]:
+    """Certi rinnovi lasciano tra parentesi quadre il testo sostituito: "[tre] sei mesi prima".
+
+    Si toglie solo se quelle parole c'erano nel vecchio articolo. Altrimenti si segnala e basta.
+    """
+    dubbi: list[str] = []
+    prima = parole(vecchio.testo).split()
+
+    def decidi(m: re.Match[str]) -> str:
+        frase = parole(m[1]).split()
+        blocchi = SequenceMatcher(None, prima, frase, autojunk=False).get_matching_blocks()
+        trovate = sum(b.size for b in blocchi)
+        estratto = " ".join(m[1].split())[:80]
+        if frase and trovate >= 0.8 * len(frase):
+            dubbi.append(f"pag. {nuovo.pagina}: art. {nuovo.numero}, tolto perché soppresso: [{estratto}]")
+            return ""
+        dubbi.append(f"pag. {nuovo.pagina}: art. {nuovo.numero}, tra parentesi quadre, forse soppresso: [{estratto}]")
+        return m[0]
+
+    return QUADRE.sub(decidi, nuovo.testo).strip(), dubbi
+
+
 def applica_rinnovo(vecchi: Sequence[Articolo], novita: Sequence[Articolo]) -> Documento:
     """Il testo in vigore: parte dal vecchio contratto e applica il rinnovo. Un articolo non citato resta com'era.
 
@@ -545,7 +598,11 @@ def applica_rinnovo(vecchi: Sequence[Articolo], novita: Sequence[Articolo]) -> D
                 dubbi.append(
                     f"pag. {n.pagina}: art. {n.numero}, modifica a un articolo che nel vecchio contratto non c'è"
                 )
-            risultato[n.numero] = replace(n, titolo=titolo)
+            testo = n.testo
+            if vecchio:
+                testo, dubbi_quadre = togli_soppresso(n, vecchio)
+                dubbi += dubbi_quadre
+            risultato[n.numero] = replace(n, titolo=titolo, testo=testo)
     return Documento(sorted(risultato.values(), key=lambda a: ordine(a.numero)), dubbi)
 
 
