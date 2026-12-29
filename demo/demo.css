@@ -22,6 +22,10 @@ h1 { margin: 56px 0 12px; font-weight: 400; font-size: clamp(36px, 6vw, 60px); l
 h2 { margin: 0; font-weight: 400; font-size: 20px; letter-spacing: -0.02em; }
 .intro { margin: 0 0 40px; max-width: 34em; font-size: 18px; line-height: 1.42; text-wrap: pretty; }
 
+.contratto { margin-bottom: 20px; }
+.contratto label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--tenue); }
+.contratto select { width: 100%; max-width: 26em; padding: 9px 10px; font: inherit; font-size: 18px; color: inherit; background: var(--foglio); border: 1px solid var(--riga); border-radius: 0; }
+
 /* La linea del tempo: il segno indica il giorno a cui si riferisce la risposta */
 .tempo { margin-bottom: 40px; }
 .periodi { display: flex; gap: 4px; }

@@ -12,12 +12,17 @@
 <body>
 <header>
   <a href="/it/">Leonardo Sivieri</a>
-  <span class="tenue">Demo su un contratto inventato</span>
+  <span class="tenue" id="etichetta-demo">Demo su un contratto inventato</span>
 </header>
 
 <main>
   <h1>Assistente CCNL</h1>
   <p class="intro">Risponde sui contratti di lavoro citando l'articolo in vigore quel giorno. Se il contratto non lo dice, lo ammette.</p>
+
+  <div class="contratto" id="riga-contratto" hidden>
+    <label for="contratto">Contratto</label>
+    <select id="contratto"></select>
+  </div>
 
   <section class="tempo" aria-label="Versione del contratto">
     <div class="periodi" id="periodi"></div>
@@ -53,7 +58,7 @@
   <section class="note">
     <h2>Che cosa stai vedendo</h2>
     <div>
-      <p>Il contratto è inventato, scritto con la struttura di quelli veri. Le domande in elenco hanno risposte registrate: quelle date dall'assistente durante i test. Con l'LLM spento, una domanda nuova trova gli articoli più vicini, ma non genera una risposta.</p>
+      <p><span id="origine">Il contratto è inventato, scritto con la struttura di quelli veri.</span> Le domande in elenco hanno risposte registrate: quelle date dall'assistente durante i test. Con l'LLM spento, una domanda nuova trova quelle simili, ma non genera una risposta.</p>
       <p>Prima di mostrare una risposta, il programma verifica che la frase citata esista davvero nell'articolo. Giorni, ferie maturate e preavvisi li calcola il codice, non l'LLM.</p>
       <p class="tenue">Non è consulenza legale.</p>
     </div>
@@ -61,6 +66,7 @@
 </main>
 <noscript><p>Per usare la demo serve JavaScript.</p></noscript>
 <script src="dati.js"></script>
+<script src="dati-reali.js"></script>
 <script src="demo.js"></script>
 </body>
 </html>

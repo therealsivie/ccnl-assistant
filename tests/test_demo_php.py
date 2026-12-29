@@ -6,6 +6,7 @@ import socket
 import subprocess
 import time
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,7 +21,9 @@ from ccnl_assistant.calcoli import esegui
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.llm import RispostaLLM
 from ccnl_assistant.load import leggi_cartella
-from demo import articoli_interi, istruzioni
+from ccnl_assistant.metrics import leggi_casi
+from ccnl_assistant.retrieval import BM25, ricomponi
+from demo import articoli_interi, istruzioni, prepara_testo
 
 RADICE = Path(__file__).parents[1]
 PHP = shutil.which("php")
@@ -107,6 +110,50 @@ def test_php_e_python_danno_le_stesse_conclusioni():
     assert None in attesi
 
 
+def lungo() -> list[Chunk]:
+    """Il contratto inventato con un altro nome e un articolo in più, così lungo da rendere necessaria la ricerca."""
+    chunk = [replace(c, ccnl="lungo") for c in CHUNK if c.valido_dal.year == 2025]
+    parti = ["Clausola generica sugli adempimenti amministrativi. " * 20] * 45
+    return chunk + [
+        replace(chunk[0], articolo="99", rubrica="Allegato", testo=p, parte=i) for i, p in enumerate(parti, 1)
+    ]
+
+
+def confronta_ricerca(chunk: list[Chunk], domande: list[str], cartella: Path) -> None:
+    """La ricerca in PHP deve dare gli stessi articoli e testi di quella in Python, nello stesso ordine."""
+    file = cartella / "contratto.php"
+    file.write_text(prepara_testo(chunk), encoding="utf-8", newline="\n")
+    uscita = subprocess.run(
+        [str(PHP), str(RADICE / "tests/confronta_ricerca.php"), str(file)],
+        input=json.dumps(domande).encode(),
+        capture_output=True,
+        check=True,
+    )
+    bm25 = BM25([c.testo_da_indicizzare() for c in chunk])
+    attesi = []
+    for domanda in domande:
+        punti = sorted((-p, c.id, c) for c, p in zip(chunk, bm25.punteggi(domanda), strict=True) if p > 0)
+        trovati = ricomponi([c for _, _, c in punti[:60]], chunk)[:12]
+        attesi.append([[c.id, c.testo_da_indicizzare()] for c in trovati])
+    assert json.loads(uscita.stdout) == attesi
+
+
+def test_la_ricerca_in_php_e_uguale_a_quella_in_python(tmp_path):
+    domande = [c.domanda for f in ("", "-calcoli", "-parlato") for c in leggi_casi(RADICE / f"eval/domande{f}.jsonl")]
+    confronta_ricerca(lungo(), [*domande, "clausola", "xyz", "È PIÙ di 2.250 euro?"], tmp_path)
+
+
+@pytest.mark.parametrize("ccnl", ["ced", "commercio", "domestico", "somministrazione"])
+def test_la_ricerca_e_uguale_sui_contratti_reali(ccnl, tmp_path):
+    cartella = RADICE / "data/reali"
+    if not list(cartella.glob(f"{ccnl}-*.md")):
+        pytest.skip("i contratti reali restano fuori dal repo")
+    casi = leggi_casi(RADICE / f"eval/domande-{ccnl}.jsonl")
+    giorno = date(2026, 12, 28)
+    chunk = [c for c in leggi_cartella(cartella) if c.ccnl == ccnl and c.valido_dal <= giorno <= c.valido_al]
+    confronta_ricerca(chunk, [c.domanda for c in casi], tmp_path)
+
+
 class ProviderFinto(BaseHTTPRequestHandler):
     risposte: list[tuple[int, dict[str, Any]]] = []
     ricevute: list[dict[str, Any]] = []
@@ -134,7 +181,7 @@ def porta_libera() -> int:
 @pytest.fixture
 def sito(tmp_path: Path) -> Iterator[Any]:
     """La cartella llm/ servita da PHP, con un provider finto: nessuna chiamata a pagamento."""
-    for nome in ("chiedi.php", "controlli.php"):
+    for nome in ("chiedi.php", "controlli.php", "ricerca.php"):
         shutil.copy(RADICE / "demo/llm" / nome, tmp_path)
     (tmp_path / "istruzioni.json").write_text(json.dumps(istruzioni("finto", "high", CHUNK)), encoding="utf-8")
     ProviderFinto.ricevute, ProviderFinto.chiavi, ProviderFinto.risposte = [], [], [(200, esito(PASTO, TESTI[PASTO]))]
@@ -245,3 +292,24 @@ def test_richieste_sbagliate_e_provider_guasto(sito):
     ProviderFinto.risposte = [(500, {})]
     risposta = sito.chiedi()
     assert risposta.status_code == 503 and "segreta" not in risposta.text
+
+
+def test_un_contratto_lungo_si_cerca_prima_di_chiedere(sito, tmp_path):
+    (tmp_path / "contratti").mkdir()
+    (tmp_path / "contratti/lungo.php").write_text(prepara_testo(lungo()), encoding="utf-8", newline="\n")
+    sito.configura(massimo_per_persona=1)
+    pasto = PASTO.replace("servizi-digitali", "lungo")
+    riscritta = {"domanda_completa": "x", "riscritta": "buono pasto lavoro agile"}
+    ProviderFinto.risposte = [(200, riscritta), (200, esito(pasto, TESTI[PASTO]))]
+    corpo = {"contratto": "lungo", "domanda": "Il ticket spetta da casa?", "data": "2026-06-15"}
+    dati = sito.invia(corpo).json()
+    assert dati["fonti"][0]["id"] == pasto
+    assert dati["fonti"][0]["articolo"] == {"nome": "Art. 43", "rubrica": "Buoni pasto", "testo": TESTI[PASTO]}
+    messaggio = ProviderFinto.ricevute[1]["messages"][0]["content"]
+    assert pasto in messaggio and messaggio.count("<articolo id=") <= 12
+    assert sito.invia(corpo).status_code == 503  # le due chiamate contano come una domanda sola
+    assert sito.testo("contratti/lungo.php") == ""  # il testo intero non si scarica
+    for sconosciuto in ("altro", "../configurazione", "contratti/lungo"):
+        assert sito.invia(corpo | {"contratto": sconosciuto}).status_code == 422
+    assert sito.invia(corpo | {"data": "2020-01-01"}).json()["risposta"] == NON_LO_SO
+    assert len(ProviderFinto.ricevute) == 2

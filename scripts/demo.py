@@ -1,11 +1,13 @@
-"""Prepara i dati della demo statica: python scripts/demo.py
+"""Prepara i dati della demo: python scripts/demo.py [reali]
 
-La cartella demo/ gira senza server: mostra le risposte già date dall'assistente sul contratto inventato.
+La cartella demo/ mostra le risposte già date dall'assistente. Senza argomenti usa il contratto inventato, che sta nel
+repo. Con "reali" aggiunge i CCNL veri di data/reali/: quei file restano fuori dal repo e si caricano solo sul sito.
 Con l'LLM acceso (demo/llm/, in PHP) usa le stesse istruzioni e la stessa forma della risposta, esportate da qui.
 Qui non si chiama mai l'LLM: le risposte vengono dalla memoria della valutazione, e se ne manca una ci si ferma.
 """
 
 import json
+import sys
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -13,23 +15,35 @@ from pathlib import Path
 import anthropic
 from pydantic import BaseModel
 
-from ccnl_assistant.assistant import SISTEMA, Risposta, rispondi
+from ccnl_assistant.assistant import SISTEMA, SISTEMA_RICERCA, Risposta, rispondi
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.config import Impostazioni
 from ccnl_assistant.db import connetti
 from ccnl_assistant.embeddings import EmbedderE5
 from ccnl_assistant.evaluation import DOMANDE, MEMORIA
-from ccnl_assistant.llm import RispostaLLM
+from ccnl_assistant.llm import RicercaLLM, RispostaLLM
 from ccnl_assistant.load import leggi_cartella
 from ccnl_assistant.memoria import LLMConMemoria
 from ccnl_assistant.metrics import Caso, leggi_casi
 from ccnl_assistant.retrieval import ricomponi
 
-CONTRATTO = Path("data")  # solo quello inventato: i testi reali non si ripubblicano
+CONTRATTO = Path("data")  # quello inventato
 CCNL = "servizi-digitali"
 SERIE = ["calcoli", "parlato", "verifica"]
 USCITA = Path("demo/dati.js")
 ISTRUZIONI = Path("demo/llm/istruzioni.json")
+
+# I contratti veri, nell'ordine in cui compaiono. I file che ne contengono il testo sono esclusi dal repo.
+REALI = {
+    "ced": "Centri elaborazione dati (EBCE)",
+    "commercio": "Commercio (Confcommercio)",
+    "domestico": "Lavoro domestico",
+    "somministrazione": "Agenzie per il lavoro",
+}
+CARTELLA_REALI = Path("data/reali")
+USCITA_REALI = Path("demo/dati-reali.js")
+TESTI_REALI = Path("demo/llm/contratti")
+PROTEZIONE = "<?php exit; ?>\n"  # aperto dal browser, il file non mostra niente: il testo intero non si scarica
 
 # La stessa cosa chiesta in momenti diversi: la demo permette di passare dall'una all'altra
 CONFRONTI = [
@@ -46,6 +60,12 @@ CONFRONTI = [
         ("Che maggiorazione avevano le prime ore di straordinario?", "2023-06-15"),
         ("Se resto fino a tardi in ufficio mi pagano di più anche le prime ore?", "2026-06-15"),
     ],
+    [("Quanto valeva il ticket restaurant?", "2025-06-15"), ("Quanto vale il ticket restaurant?", "2026-12-28")],
+    [
+        ("Qual è la paga base di un quarto livello?", "2025-12-15"),
+        ("Quanto prende al mese di paga base un quarto livello?", "2026-12-28"),
+        ("Qual è la paga base di un quarto livello?", "2027-02-15"),
+    ],
 ]
 
 # Le prime della lista dopo i confronti: un calcolo, una regola con un'eccezione e un "non lo so" per versione
@@ -58,11 +78,15 @@ IN_EVIDENZA = [
 ]
 
 
+class NonInMemoria(SystemExit):
+    """Non intercettata, ferma il programma con il suo messaggio."""
+
+
 class SoloMemoria:
     """Al posto dell'LLM: se una risposta non è in memoria si ferma, invece di pagarla."""
 
     def genera[T: BaseModel](self, sistema: str, messaggio: str, forma: type[T]) -> T:
-        raise SystemExit("Una risposta non è in memoria: lancia prima la valutazione delle risposte.")
+        raise NonInMemoria("Una risposta non è in memoria: lancia prima la valutazione delle risposte.")
 
 
 def articoli_interi(chunk: Sequence[Chunk]) -> list[Chunk]:
@@ -71,9 +95,17 @@ def articoli_interi(chunk: Sequence[Chunk]) -> list[Chunk]:
     return [a for versione in versioni for a in ricomponi(versione, versione)]
 
 
-def componi(chunk: Sequence[Chunk], coppie: Sequence[tuple[Caso, Risposta]]) -> dict[str, object]:
+def periodi_di(chunk: Sequence[Chunk]) -> list[tuple[date, date]]:
+    """Le versioni del contratto. Una tabella delle paghe dura meno: il suo periodo è compreso in un altro."""
+    tutti = sorted({(c.valido_dal, c.valido_al) for c in chunk})
+    return [p for p in tutti if not any(a != p and a[0] <= p[0] and p[1] <= a[1] for a in tutti)]
+
+
+def componi(
+    chunk: Sequence[Chunk], coppie: Sequence[tuple[Caso, Risposta]], solo_citati: bool = False
+) -> dict[str, object]:
     """Articoli, versioni e risposte in una forma sola, senza ripetere i testi degli articoli."""
-    periodi = sorted({(c.valido_dal, c.valido_al) for c in chunk})
+    periodi = periodi_di(chunk)
     articoli = articoli_interi(chunk)
     posizioni = {(c.domanda, str(c.data)): i for i, (c, _) in enumerate(coppie)}
     confronti = [[posizioni[voce] for voce in gruppo] for gruppo in CONFRONTI if all(v in posizioni for v in gruppo)]
@@ -81,6 +113,8 @@ def componi(chunk: Sequence[Chunk], coppie: Sequence[tuple[Caso, Risposta]]) -> 
     citati = {f.articolo.id for _, r in coppie for f in r.fonti}
     if citati - conosciuti:
         raise ValueError(f"articoli citati ma assenti: {citati - conosciuti}")
+    if solo_citati:
+        articoli = [a for a in articoli if a.id in citati]
     return {
         "preparata": str(date.today()),
         "versioni": [{"dal": str(dal), "al": str(al)} for dal, al in periodi],
@@ -116,6 +150,8 @@ def istruzioni(modello: str, impegno: str, chunk: Sequence[Chunk]) -> dict[str, 
         "impegno": impegno,
         "sistema": SISTEMA,
         "schema": anthropic.transform_schema(RispostaLLM),
+        "sistema_ricerca": SISTEMA_RICERCA,
+        "schema_ricerca": anthropic.transform_schema(RicercaLLM),
         "articoli": {
             c.id: {
                 "testo": c.testo,
@@ -128,7 +164,54 @@ def istruzioni(modello: str, impegno: str, chunk: Sequence[Chunk]) -> dict[str, 
     }
 
 
+def prepara_testo(chunk: Sequence[Chunk]) -> str:
+    """Un contratto lungo, ancora diviso in parti: chiedi.php cerca su quelle, come retrieval.py."""
+    parti = [
+        {
+            "id": c.id,
+            "articolo": c.articolo,
+            "parte": c.parte,
+            "titolo": c.titolo,
+            "nome": c.etichetta,
+            "rubrica": c.rubrica,
+            "testo": c.testo,
+            "dal": str(c.valido_dal),
+            "al": str(c.valido_al),
+        }
+        for c in chunk
+    ]
+    return PROTEZIONE + json.dumps(parti, ensure_ascii=False)
+
+
+def prepara_reali() -> None:
+    i, embedder = Impostazioni(), EmbedderE5()
+    modello = f"{i.llm_provider} {i.llm_base_url} {i.llm_modello} {i.llm_impegno}"
+    tutti = leggi_cartella(CARTELLA_REALI)
+    contratti: list[dict[str, object]] = []
+    TESTI_REALI.mkdir(exist_ok=True)
+    with connetti(i.database_url) as conn:
+        for ccnl, nome in REALI.items():
+            chunk = [c for c in tutti if c.ccnl == ccnl]
+            (TESTI_REALI / f"{ccnl}.php").write_text(prepara_testo(chunk), encoding="utf-8", newline="\n")
+            llm = LLMConMemoria(SoloMemoria(), modello, MEMORIA)
+            coppie: list[tuple[Caso, Risposta]] = []
+            mancanti = 0
+            for caso in leggi_casi(DOMANDE / f"domande-{ccnl}.jsonl"):
+                if not any(dal <= caso.data <= al for dal, al in periodi_di(chunk)):
+                    continue  # la pagina mostra le domande sotto una versione del contratto
+                try:
+                    coppie.append((caso, rispondi(conn, embedder, llm, caso.domanda, ccnl, caso.data)))
+                except NonInMemoria:
+                    mancanti += 1
+            contratti.append({"id": ccnl, "nome": nome} | componi(chunk, coppie, solo_citati=True))
+            print(f"{ccnl}: {len(coppie)} risposte registrate, {mancanti} non in memoria")
+    dati = json.dumps(contratti, ensure_ascii=False, indent=1)
+    USCITA_REALI.write_text(f"window.REALI = {dati};\n", encoding="utf-8", newline="\n")
+
+
 def main() -> None:
+    if sys.argv[1:] == ["reali"]:
+        return prepara_reali()
     i, embedder = Impostazioni(), EmbedderE5()
     modello = f"{i.llm_provider} {i.llm_base_url} {i.llm_modello} {i.llm_impegno}"
     coppie: list[tuple[Caso, Risposta]] = []

@@ -4,10 +4,14 @@
 // In alternativa ce n'è una sul server, in configurazione.php, con i limiti di spesa: il browser non la vede mai.
 
 require __DIR__ . '/controlli.php';
+require __DIR__ . '/ricerca.php';
 
 const TENTATIVI = 2; // una frase copiata male si corregge quasi sempre richiedendola
 const CONTATORE = __DIR__ . '/contatore.php';
-const PROTEZIONE = "<?php exit; ?>\n"; // aperto dal browser, il contatore non mostra niente
+const PROTEZIONE = "<?php exit; ?>\n"; // aperti dal browser, il contatore e i contratti non mostrano niente
+const INVENTATO = 'servizi-digitali'; // il contratto che sta in istruzioni.json
+const SENZA_RICERCA = 40000; // sotto questa lunghezza l'LLM riceve il contratto intero
+const QUANTI = 12; // gli articoli passati all'LLM: più degli 8 dell'app, perché qui mancano i vettori
 
 class Rifiuto extends Exception
 {
@@ -94,7 +98,7 @@ function conta(array $c, int $domande, int $chiamate): void
 }
 
 /** Una chiamata all'LLM. Null se la risposta è incompleta: si può riprovare. */
-function interroga(array $c, object $istruzioni, string $messaggio): ?object
+function interroga(array $c, object $istruzioni, string $sistema, object $schema, string $messaggio): ?object
 {
     $curl = curl_init($c['indirizzo'] ?? 'https://api.anthropic.com/v1/messages');
     curl_setopt_array($curl, [
@@ -106,9 +110,9 @@ function interroga(array $c, object $istruzioni, string $messaggio): ?object
         CURLOPT_POSTFIELDS => json_encode([
             'model' => $istruzioni->modello,
             'max_tokens' => 4000,
-            'system' => $istruzioni->sistema,
+            'system' => $sistema,
             'messages' => [['role' => 'user', 'content' => $messaggio]],
-            'output_config' => ['effort' => $istruzioni->impegno, 'format' => ['type' => 'json_schema', 'schema' => $istruzioni->schema]],
+            'output_config' => ['effort' => $istruzioni->impegno, 'format' => ['type' => 'json_schema', 'schema' => $schema]],
         ], JSON_UNESCAPED_UNICODE),
     ]);
     $corpo = curl_exec($curl);
@@ -132,31 +136,69 @@ function interroga(array $c, object $istruzioni, string $messaggio): ?object
     return is_object($risposta) ? $risposta : null;
 }
 
-function rispondi(array $c, string $domanda, string $giorno): array
+/** Gli articoli di un contratto validi quel giorno. Il filtro viene prima di tutto: le altre versioni non sono candidate. */
+function in_vigore(object $istruzioni, string $contratto, string $giorno): array
 {
-    $istruzioni = json_decode(file_get_contents(__DIR__ . '/istruzioni.json'));
-    // Prima il filtro sulla data: gli articoli delle altre versioni non arrivano mai all'LLM
-    $articoli = array_filter((array) $istruzioni->articoli, fn($a) => $a->dal <= $giorno && $giorno <= $a->al);
-    if (!$articoli) {
-        return ['risposta' => NON_LO_SO, 'calcolata' => false, 'fonti' => []];
+    if ($contratto === INVENTATO) {
+        $articoli = (array) $istruzioni->articoli;
+    } else {
+        $testo = file_get_contents(__DIR__ . "/contratti/$contratto.php");
+        $articoli = [];
+        foreach (json_decode(substr($testo, strlen(PROTEZIONE)), false, 512, JSON_THROW_ON_ERROR) as $a) {
+            $a->indice = "{$a->titolo}\n{$a->nome} — {$a->rubrica}\n{$a->testo}";
+            $articoli[$a->id] = $a;
+        }
     }
-    // Il contratto della demo è corto: l'LLM lo riceve tutto, senza bisogno di una ricerca
+    return array_filter($articoli, fn($a) => $a->dal <= $giorno && $giorno <= $a->al);
+}
+
+/** Chi chiede dice "paga", il contratto dice "retribuzione": l'LLM traduce la domanda e si cerca con entrambe. */
+function trova(array $c, object $istruzioni, string $domanda, array $articoli): array
+{
+    $messaggio = "<domanda>\n$domanda\n</domanda>";
+    $esito = interroga($c, $istruzioni, $istruzioni->sistema_ricerca, $istruzioni->schema_ricerca, $messaggio);
+    $riscritta = is_string($esito->riscritta ?? null) ? $esito->riscritta : ''; // se manca si cerca con la sola domanda
+    return cerca("$domanda $riscritta", $articoli, QUANTI);
+}
+
+function rispondi(array $c, string $contratto, string $domanda, string $giorno): array
+{
+    $rifiuto = ['risposta' => NON_LO_SO, 'calcolata' => false, 'fonti' => []];
+    $istruzioni = json_decode(file_get_contents(__DIR__ . '/istruzioni.json'));
+    $articoli = in_vigore($istruzioni, $contratto, $giorno);
+    if (!$articoli) {
+        return $rifiuto;
+    }
+    // Con la propria chiave spende chi la mette: niente limiti nostri
+    $paga = fn(int $domande) => $c['personale'] ? null : conta($c, $domande, 1);
+    $lunghezza = array_sum(array_map(fn($a) => strlen($a->testo), $articoli));
+    $con_ricerca = $lunghezza > SENZA_RICERCA;
+    if ($con_ricerca) {
+        $paga(1);
+        $articoli = trova($c, $istruzioni, $domanda, $articoli);
+        if (!$articoli) {
+            return $rifiuto;
+        }
+    }
     $testi = '';
     foreach ($articoli as $id => $a) {
         $testi .= "<articolo id=\"$id\">\n{$a->indice}\n</articolo>\n\n";
     }
     $messaggio = "{$testi}Giorno a cui si riferisce la domanda: $giorno\n<domanda>\n$domanda\n</domanda>";
     for ($i = 0; $i < TENTATIVI; $i++) {
-        if (!$c['personale']) { // con la propria chiave spende chi la mette: niente limiti nostri
-            conta($c, $i === 0 ? 1 : 0, 1);
-        }
-        $esito = interroga($c, $istruzioni, $messaggio);
+        $paga($i === 0 && !$con_ricerca ? 1 : 0);
+        $esito = interroga($c, $istruzioni, $istruzioni->sistema, $istruzioni->schema, $messaggio);
         $conclusione = $esito ? concludi($esito, $articoli, $giorno) : null;
         if ($conclusione) {
+            // Dei contratti veri la pagina non ha i testi: le servono gli articoli citati
+            foreach ($contratto === INVENTATO ? [] : $conclusione['fonti'] as $n => $f) {
+                $a = $articoli[$f['id']];
+                $conclusione['fonti'][$n]['articolo'] = ['nome' => $a->nome, 'rubrica' => $a->rubrica, 'testo' => $a->testo];
+            }
             return $conclusione;
         }
     }
-    return ['risposta' => NON_LO_SO, 'calcolata' => false, 'fonti' => []];
+    return $rifiuto;
 }
 
 ini_set('display_errors', '0');
@@ -201,7 +243,12 @@ try {
     if (!preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D', $giorno, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
         invia(422, ['errore' => 'La data non è valida.']);
     }
-    invia(200, rispondi($c, $domanda, $giorno) + ['data' => $giorno]);
+    $contratto = is_string($richiesta->contratto ?? null) ? $richiesta->contratto : INVENTATO;
+    $noto = preg_match('/^[a-z-]{2,40}$/D', $contratto) && is_file(__DIR__ . "/contratti/$contratto.php");
+    if ($contratto !== INVENTATO && !$noto) {
+        invia(422, ['errore' => 'Questo contratto non è disponibile.']);
+    }
+    invia(200, rispondi($c, $contratto, $domanda, $giorno) + ['data' => $giorno]);
 } catch (Rifiuto $e) {
     invia(503, ['errore' => $e->getMessage()]);
 } catch (Throwable $e) {

@@ -87,13 +87,20 @@ mismatch, and two totals misprinted in the official PDF.
 
 ## Online demo
 
-[`demo/`](demo) is a page for any PHP hosting. It shows 54 recorded answers on the invented agreement; with the LLM off, a new question
-only finds similar questions and articles. `python scripts/demo.py` rebuilds its data from the stored answers and never calls the LLM.
+[`demo/`](demo) is a page for any PHP hosting. In this repository it shows 54 recorded answers on the invented agreement; with the LLM off,
+a new question only finds similar ones. `python scripts/demo.py` rebuilds its data from the stored answers and never calls the LLM.
+
+With the real agreements in `data/reali/`, `python scripts/demo.py reali` adds them to the page. The files it writes contain their text, so
+git ignores them: they are only uploaded to the website, where the full texts cannot be downloaded.
 
 Visitors can switch the LLM on by pasting their own Anthropic key: it is sent with each question and never stored. To pay for them
 instead, copy `demo/llm/configurazione.esempio.php` to `configurazione.php` and add a key: it stays on the server, with daily, monthly and
-per-visitor limits. The whole agreement fits in one request, so this version has no search step. Citation checks and calculations are rewritten in PHP;
-[a test](tests/test_demo_php.py) compares them with the Python ones.
+per-visitor limits.
+
+The invented agreement fits in one request. The real ones do not, and the embedding model cannot run on PHP hosting: there the LLM rewrites
+the question, BM25 searches with both versions and the 12 best articles are passed on. On the 59 questions with an answer about retail,
+domestic work and temporary agencies, those 12 always include the expected article; end-to-end answers through this path have not been
+measured yet. Search, citation checks and calculations are rewritten in PHP; [a test](tests/test_demo_php.py) compares them with the Python ones.
 
 ## Results
 

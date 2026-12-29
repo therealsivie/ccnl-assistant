@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -6,7 +7,7 @@ import pytest
 from ccnl_assistant.assistant import Fonte, Risposta, RispostaLLM
 from ccnl_assistant.load import leggi_cartella
 from ccnl_assistant.metrics import Caso
-from demo import SoloMemoria, componi
+from demo import SoloMemoria, componi, periodi_di
 
 
 def test_componi_mette_ogni_articolo_una_volta_sola():
@@ -22,3 +23,9 @@ def test_componi_mette_ogni_articolo_una_volta_sola():
 def test_la_demo_non_paga_mai_l_llm():
     with pytest.raises(SystemExit):
         SoloMemoria().genera("istruzioni", "domanda", RispostaLLM)
+
+
+def test_una_tabella_delle_paghe_non_e_una_versione():
+    contratto = [c for c in leggi_cartella(Path("data")) if c.valido_dal.year == 2025]
+    tabella = replace(contratto[0], articolo="Tabella A", valido_al=date(2025, 6, 30))
+    assert periodi_di([*contratto, tabella]) == [(contratto[0].valido_dal, contratto[0].valido_al)]

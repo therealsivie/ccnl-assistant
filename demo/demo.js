@@ -1,5 +1,7 @@
-// Mostra le risposte registrate in dati.js (scripts/demo.py). Solo con l'LLM acceso chiama il server: llm/chiedi.php.
-const { versioni, articoli, domande, confronti } = window.DATI;
+// Mostra le risposte registrate in dati.js e, se ci sono, in dati-reali.js (scripts/demo.py). Solo con l'LLM acceso chiama il server: llm/chiedi.php.
+const reali = Boolean(window.REALI); // i contratti veri stanno solo sul sito: senza, resta quello inventato
+const contratti = window.REALI ?? [{ id: "servizi-digitali", nome: "Contratto inventato", ...window.DATI }];
+let contratto, versioni, articoli, domande, confronti; // cambiano con il contratto scelto
 const $ = (id) => document.getElementById(id);
 const crea = (tag, testo = "", classe = "") => Object.assign(document.createElement(tag), { textContent: testo, className: classe });
 const leggibile = (iso) => new Date(iso + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
@@ -7,7 +9,7 @@ const comprende = (v, giorno) => v.dal <= giorno && giorno <= v.al;
 const oggi = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-GG
 const PRIME = 7; // quante domande si vedono prima di "mostra tutte"
 
-let versione = versioni.at(-1);
+let versione;
 let aperta = null; // la domanda mostrata
 let estesa = false;
 let acceso = false; // l'LLM: lo accende chi visita, se il server lo permette
@@ -50,8 +52,8 @@ function mostraPeriodi() {
     const b = crea("button");
     b.type = "button";
     b.setAttribute("aria-pressed", v === versione);
-    b.append(crea("strong", `Contratto ${v.dal.slice(0, 4)}\u2011${v.al.slice(0, 4)}`), crea("span", v === versioni.at(-1) ? "Dopo il rinnovo" : "Prima del rinnovo"));
-    b.onclick = () => { if (v !== versione) { estesa = false; $("data").value = comprende(v, oggi) ? oggi : v.al; apri(diVersione(v)[0]); } };
+    b.append(crea("strong", `Contratto ${v.dal.slice(0, 4)}\u2011${v.al.slice(0, 4)}`), crea("span", versioni.length === 1 ? `Dal ${leggibile(v.dal)}` : v === versioni.at(-1) ? "Dopo il rinnovo" : "Prima del rinnovo"));
+    b.onclick = () => { if (v !== versione) { estesa = false; $("data").value = comprende(v, oggi) ? oggi : v.al; apriVersione(v); } };
     return b;
   }));
 }
@@ -102,8 +104,7 @@ function corpoArticolo(testo) {
   });
 }
 
-function mostraArticolo(id, passaggi = []) {
-  const a = articoli[id];
+function mostraArticolo(a, passaggi = []) {
   const pulita = (frase) => frase.replace(/^[\s|•-]+|[\s|;]+$/g, "").replace(/\s*\|\s*/g, ", ");
   const dettagli = crea("details", "", "articolo");
   const riga = crea("summary");
@@ -140,8 +141,28 @@ function apri(d, scorri = false) {
     }));
     contenuto.push(crea("h3", "La stessa cosa, chiesta in un altro giorno"), altre);
   }
-  if (d.fonti.length) contenuto.push(crea("h3", "Da dove viene"), ...d.fonti.map((f) => mostraArticolo(f.id, f.passaggi)));
+  if (d.fonti.length) contenuto.push(crea("h3", "Da dove viene"), ...d.fonti.map((f) => mostraArticolo(articoli[f.id], f.passaggi)));
   mostraFoglio(contenuto, scorri);
+}
+
+function apriVersione(v) {
+  const prima = diVersione(v)[0];
+  if (prima) return apri(prima);
+  turno++;
+  aperta = null;
+  versione = v;
+  mostraPeriodi();
+  mostraDomande();
+  $("segno").hidden = true;
+  mostraFoglio([crea("p", "Per questa versione non ci sono risposte registrate.", "risposta"), crea("p", "Accendi l'LLM per fare una domanda.", "nota")], false);
+}
+
+function scegli(id) {
+  contratto = contratti.find((c) => c.id === id);
+  ({ versioni, articoli, domande, confronti } = contratto);
+  estesa = false;
+  $("data").value = oggi;
+  apriVersione(versioni.find((v) => comprende(v, oggi)) ?? versioni.at(-1));
 }
 
 function cerca(testo) {
@@ -153,20 +174,21 @@ function cerca(testo) {
   mostraDomande();
   $("segno").hidden = true;
   const simili = classifica(testo, candidate, (d) => d.domanda, 3);
-  const vicini = classifica(testo, Object.keys(articoli).filter((id) => articoli[id].dal === versione.dal), (id) => articoli[id].indice, 3);
+  const vicini = classifica(testo, Object.keys(articoli).filter((id) => versione.dal <= articoli[id].dal && articoli[id].al <= versione.al), (id) => articoli[id].indice, 3);
   const contenuto = [crea("p", testo, "chiesta")];
   if (!simili.length && !vicini.length) {
-    contenuto.push(crea("p", "Nessun articolo contiene queste parole.", "risposta"), crea("p", "Prova con una parola del contratto, per esempio ferie, preavviso o straordinario.", "nota"));
+    contenuto.push(crea("p", "Nessuna domanda registrata contiene queste parole.", "risposta"), crea("p", "Prova con ferie, preavviso o straordinario, oppure accendi l'LLM.", "nota"));
   } else {
     contenuto.push(crea("p", "Questa domanda non è tra quelle registrate.", "risposta"), crea("p", "Qui l'LLM è spento: vedi ciò che contiene parole simili, non una risposta.", "nota"));
     if (simili.length) contenuto.push(crea("h3", "Domande simili con risposta"), ...simili.map(vocePer));
-    if (vicini.length) contenuto.push(crea("h3", "Articoli con parole simili"), ...vicini.map((id) => mostraArticolo(id)));
+    if (vicini.length) contenuto.push(crea("h3", "Articoli con parole simili"), ...vicini.map((id) => mostraArticolo(articoli[id])));
   }
   mostraFoglio(contenuto, true);
 }
 
 async function chiedi(domanda, giorno) {
   const mio = ++turno;
+  const suo = contratto; // chi legge può cambiarlo mentre aspetta
   aperta = null;
   versione = versioni.find((v) => comprende(v, giorno)) ?? versione;
   mostraPeriodi();
@@ -181,13 +203,13 @@ async function chiedi(domanda, giorno) {
     const r = await fetch("llm/chiedi.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ domanda, data: giorno, ...(serveChiave && { chiave: $("chiave").value.trim() }) }),
+      body: JSON.stringify({ contratto: contratto.id, domanda, data: giorno, ...(serveChiave && { chiave: $("chiave").value.trim() }) }),
     });
     const dati = await r.json();
     if (!r.ok) throw new Error(dati.errore);
-    const nota = `Generata adesso, sul contratto in vigore il ${leggibile(giorno)}.${dati.calcolata ? " Risultato calcolato dal programma con i numeri dell'articolo." : ""}`;
+    const nota = `Generata adesso, ${reali ? suo.nome : "sul contratto"} in vigore il ${leggibile(giorno)}.${dati.calcolata ? " Risultato calcolato dal programma con i numeri dell'articolo." : ""}`;
     contenuto = [crea("p", dati.risposta, "risposta"), crea("p", nota, "nota")];
-    if (dati.fonti.length) contenuto.push(crea("h3", "Da dove viene"), ...dati.fonti.map((f) => mostraArticolo(f.id, f.passaggi)));
+    if (dati.fonti.length) contenuto.push(crea("h3", "Da dove viene"), ...dati.fonti.map((f) => mostraArticolo(f.articolo ?? suo.articoli[f.id], f.passaggi)));
   } catch (errore) {
     const testo = errore instanceof TypeError || errore instanceof SyntaxError ? "Il server non risponde. Riprova tra poco." : errore.message;
     contenuto = [crea("p", testo, "risposta")];
@@ -220,13 +242,19 @@ async function controllaLLM() {
 }
 
 $("llm").onclick = () => accendi(!acceso);
-$("data").value = oggi;
 $("tutte").onclick = () => { estesa = !estesa; mostraDomande(); };
 $("modulo").onsubmit = (e) => {
   e.preventDefault();
   const testo = $("testo").value.trim();
   if (testo.length >= 3) acceso ? chiedi(testo, $("data").value) : cerca(testo);
 };
-apri(diVersione(versione)[0]);
+$("contratto").append(...contratti.map((c) => new Option(c.nome, c.id)));
+$("contratto").onchange = () => scegli($("contratto").value);
+if (reali) {
+  $("riga-contratto").hidden = false;
+  $("etichetta-demo").textContent = "Demo sui contratti collettivi veri";
+  $("origine").textContent = "I testi vengono dall'archivio nazionale dei contratti del CNEL, convertiti in automatico: possono contenere errori, fa fede il testo ufficiale.";
+}
+scegli(contratti[0].id);
 accendi(false);
 controllaLLM();
