@@ -1,4 +1,4 @@
-# Ricerca (2026-12-28)
+# Ricerca (2026-12-29)
 
 18 domande con risposta. Embedding: `intfloat/multilingual-e5-small`.
 

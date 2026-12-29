@@ -1,7 +1,8 @@
 # CCNL Assistant
 
 Chat with an Italian collective labour agreement (CCNL). Every answer **quotes the exact clause it comes from**, or is an
-honest "I don't know". Dates and amounts are computed by code, not by the LLM. Pick a date and it answers from the version in force on that day.
+honest "I don't know". Dates and amounts are computed by code, not by the LLM. Pick an agreement and a
+date, and it answers from the version in force on that day.
 
 Example: the meal voucher is worth 8 euros today and was worth 7 in 2023. Same question, two dates, two different
 articles cited.
@@ -28,7 +29,7 @@ flowchart LR
         A[Agreement text] --> B[One chunk per article<br>with validity dates] --> C[(PostgreSQL<br>pgvector)]
     end
     subgraph Ask
-        Q[Question + date] --> W[LLM rewrites it<br>in contract terms] --> F[Articles in force<br>on that date]
+        Q[Question + agreement<br>+ date] --> W[LLM rewrites it<br>in contract terms] --> F[Its articles in force<br>on that date]
         C --> F
         F --> K[BM25] --> R[Rank fusion]
         F --> V[Vectors] --> R
@@ -48,6 +49,12 @@ flowchart LR
 | [`api.py`](src/ccnl_assistant/api.py) | FastAPI and the web page |
 
 Code comments and domain names are in Italian, like the agreements.
+
+### Add an agreement
+
+Save each version as `<name>-<year>-<year>.md`, with one heading per article ([format](docs/ccnl-reali.md#un-altro-contratto), in
+Italian), and restart. Several agreements can live in the same folder: the page then shows a menu to choose one. Loading stops with
+the file name and the reason if an article would be lost, or if two versions of an agreement overlap.
 
 ## Results
 
@@ -80,7 +87,7 @@ up front, and picking the winner on the same questions used to measure it would 
 **This does not mean it is always right.** The sets are small, and errors found on them guided the fixes. "Correct" means that
 the expected value is in the answer: on the real agreement, some answers about paid leave are marked correct although they leave
 out a rule for recent hires. The worst error left is occasional: in one run out of four it halved the notice for a dismissal, a
-reduction that only applies to resignations.
+reduction that only applies to resignations. Code now checks which party the clause names, but these figures predate that fix.
 
 Every answer from the last run: [main](eval/risultati/risposte.md), [held-out](eval/risultati/risposte-verifica.md),
 [calculations](eval/risultati/risposte-calcoli.md), [everyday wording](eval/risultati/risposte-parlato.md), [real agreement](eval/risultati/risposte-ced.md).
@@ -137,7 +144,8 @@ on refusals.
 
 - **One chunk per article**, split only if it is long. An article covers one topic and is the unit people cite. Fixed-size chunks would cut
   tables in half and blur the citation.
-- **The date filter runs before the search.** Articles from other versions are never candidates, so the LLM cannot mix them up.
+- **The agreement and date filters run before the search.** Articles from other agreements or versions are never candidates, so
+  the LLM cannot mix them up.
 - **The user picks the date.** Letting the LLM infer it from the question is handier but harder to verify.
 - **Quotes are checked in code, not just requested in the prompt.** The article must be one the LLM was given, and the quoted
   clause must really be in it. One false quote is enough to reject the answer.
@@ -157,7 +165,8 @@ on refusals.
 - The check proves that the clause exists, not that it is the right one or that no exception applies.
 - Only four kinds of calculation run in code. For anything else the LLM still does the maths.
 - A question that mentions a year is still answered for the selected date.
-- One agreement at a time: search does not filter by CCNL yet.
+- Only one real agreement has been evaluated. A new one can be loaded, but its answers need their own questions to be trusted.
+- PDFs are not converted automatically: each agreement must first be put in the expected Markdown form.
 - Annexes of the real agreement are not loaded.
 - Each question takes at least two LLM calls.
 

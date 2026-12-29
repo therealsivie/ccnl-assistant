@@ -49,10 +49,14 @@ Gli allegati non sono inclusi.
    ```
 
    I separatori sono trattini lunghi (`—`). Togli intestazioni, numeri di pagina e indice, e controlla a mano le tabelle.
-5. In `.env` imposta `CARTELLA_DATI=data/reali` e riavvia.
+5. In `.env` imposta `CARTELLA_DATI=data/reali` e riavvia. Se un file non ha la forma giusta, il caricamento si ferma e
+   dice quale file correggere: un articolo saltato in silenzio diventerebbe un "non lo so" sbagliato.
+6. Scrivi una serie di domande in `eval/domande-<nome>.jsonl`, con risposta e articolo attesi: solo così sai quanto
+   fidarti delle risposte su quel contratto.
 
 ## Limiti
 
-- Tieni nella cartella un solo contratto, con le sue versioni: la ricerca non filtra ancora per CCNL.
+- `CARTELLA_DATI` indica una cartella sola, senza le sottocartelle: metti lì tutti i contratti che vuoi usare. Se sono più
+  di uno, nella pagina compare un menu per scegliere.
 - Un contratto scaduto ma ancora applicato in attesa del rinnovo va indicato a mano, allungando la data finale.
 - I risultati della valutazione valgono per il contratto inventato. Per uno reale servono domande nuove.

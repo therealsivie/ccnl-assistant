@@ -11,7 +11,7 @@ deve essere spiegabile e misurata.
 1. **Caricamento:** ogni articolo di ogni versione diventa un chunk con le sue date di validità. Se supera 1200
    caratteri diventa più chunk.
 2. **Ricerca:** l'LLM riscrive la domanda con i termini dei contratti. BM25 (con le parole di entrambe le
-   formulazioni unite) e vettori (una ricerca per formulazione) cercano solo tra gli articoli validi alla data scelta;
+   formulazioni unite) e vettori (una ricerca per formulazione) cercano solo tra gli articoli del contratto scelto, validi alla data scelta;
    le classifiche si fondono con la Reciprocal Rank Fusion.
 3. **Risposta:** l'LLM riceve solo gli articoli trovati, per intero anche se la ricerca ne ha trovato una parte, e indica quali ha usato.
 4. **Controllo:** l'LLM riporta le frasi su cui si basa. Se una frase non è davvero in un articolo trovato, il codice
@@ -27,6 +27,7 @@ deve essere spiegabile e misurata.
 | Vettori | PostgreSQL con pgvector | Database vettoriale dedicato: un servizio in più, inutile a questa scala |
 | Embedding | `multilingual-e5-small` in locale | MiniLM multilingue: tronca a 128 token. API: richiede una chiave |
 | LLM | Anthropic o API compatibile con OpenAI, da `.env` | Un solo provider nel codice |
+| Contratto | Scelto dall'utente, filtrato prima della ricerca | Dedotto dalla domanda: due contratti usano le stesse parole |
 | Versione | Data scelta dall'utente, oggi come default | Data dedotta dall'LLM: meno verificabile |
 | Date | `valido_al` è l'ultimo giorno valido, compreso | Primo giorno non valido: diverso da come lo scrive il contratto |
 
