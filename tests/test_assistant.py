@@ -51,13 +51,13 @@ def test_il_calcolo_sostituisce_il_testo_dell_llm(conn, embedder):
     preavviso = "servizi-digitali:art-60@2025-01-01"
     regola = "In caso di dimissioni i termini sono ridotti della metà"
     citazioni = [(preavviso, "livelli C1, C2 e C3: 30 giorni di calendario")]
-    calcolo = PreavvisoRidotto(tipo="preavviso_ridotto", giorni_interi=30, regola=regola)
+    calcolo = PreavvisoRidotto(tipo="preavviso_ridotto", caso="dimissioni", giorni_interi=30, regola=regola)
     r = rispondi(conn, embedder, LLMFinto("Sono 99 giorni.", citazioni, calcolo), "preavviso dimissioni", OGGI)
     assert "15 giorni" in r.testo
     assert r.calcolata
     assert r.fonti[0].passaggi == (citazioni[0][1], regola)  # si mostra anche la frase sulla riduzione
 
-    inventato = PreavvisoRidotto(tipo="preavviso_ridotto", giorni_interi=77, regola=regola)  # 77 non è nell'articolo
+    inventato = calcolo.model_copy(update={"giorni_interi": 77})  # 77 non è nell'articolo
     r = rispondi(conn, embedder, LLMFinto("", citazioni, inventato), "preavviso dimissioni", OGGI)
     assert r.testo == NON_LO_SO
 
@@ -65,10 +65,28 @@ def test_il_calcolo_sostituisce_il_testo_dell_llm(conn, embedder):
 def test_una_riduzione_che_il_contratto_non_prevede_e_scartata(conn, embedder):
     # Nel contratto 2022 la riduzione per le dimissioni non c'è
     regola = "In caso di dimissioni i termini sono ridotti della metà"
-    calcolo = PreavvisoRidotto(tipo="preavviso_ridotto", giorni_interi=90, regola=regola)
+    calcolo = PreavvisoRidotto(tipo="preavviso_ridotto", caso="dimissioni", giorni_interi=90, regola=regola)
     citazioni = [("servizi-digitali:art-60@2022-01-01", "livelli A1 e A2: 90 giorni di calendario")]
     r = rispondi(conn, embedder, LLMFinto("", citazioni, calcolo), "preavviso dimissioni", date(2023, 6, 1))
     assert r.testo == NON_LO_SO
+
+
+@pytest.mark.parametrize(
+    ("caso", "regola", "attesa"),
+    [
+        ("dimissioni", "In caso di dimissioni i termini sono ridotti della metà", "30 giorni"),
+        ("licenziamento", "In caso di dimissioni i termini sono ridotti della metà", "60 giorni"),
+        ("licenziamento", "i termini sono ridotti della metà", None),  # non dice per chi vale: non ci si fida
+    ],
+)
+def test_il_preavviso_si_dimezza_solo_nel_caso_previsto_dalla_regola(conn, embedder, caso, regola, attesa):
+    citazioni = [("servizi-digitali:art-60@2025-01-01", "livelli B1, B2 e B3: 60 giorni di calendario")]
+    calcolo = PreavvisoRidotto(tipo="preavviso_ridotto", caso=caso, giorni_interi=60, regola=regola)
+    r = rispondi(conn, embedder, LLMFinto("", citazioni, calcolo), "preavviso licenziamento", OGGI)
+    if attesa is None:
+        assert r.testo == NON_LO_SO
+    else:
+        assert r.testo.startswith(f"Il preavviso è di {attesa}")
 
 
 def test_un_importo_non_ancora_in_vigore_non_e_una_risposta(conn, embedder):

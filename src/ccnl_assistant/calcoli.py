@@ -60,10 +60,24 @@ class ImportoNelTempo(BaseModel):
     decorrenze: list[Decorrenza] = Field(description="Tutte le date con il loro importo, anche quelle future")
 
 
+CasoRecesso = Literal["dimissioni", "licenziamento"]
+
+# Ogni contratto lo scrive a modo suo: "dimissioni", "recesso del lavoratore", "recesso da parte dell'azienda"...
+_RECESSO_DI = r"recesso (?:da parte )?(?:del |dell['’]\s?|della )"
+FORME_RECESSO: dict[CasoRecesso, str] = {
+    "dimissioni": rf"dimission|dimett|{_RECESSO_DI}(?:lavorat|dipendent|prestator)",
+    "licenziamento": rf"licenzia|{_RECESSO_DI}(?:datore|aziend|impres)",
+}
+
+
 class PreavvisoRidotto(BaseModel):
-    """Un preavviso che il contratto riduce della metà nel caso di chi chiede."""
+    """Un preavviso, quando il contratto ne prevede la riduzione della metà in certi casi."""
 
     tipo: Literal["preavviso_ridotto"]
+    caso: CasoRecesso = Field(
+        description="Come finisce il rapporto nella domanda: dimissioni se se ne va il lavoratore, licenziamento se "
+        "lo decide l'azienda. Se la domanda non lo dice, non usare questo calcolo"
+    )
     giorni_interi: int = Field(description="I giorni prima della riduzione")
     regola: str = Field(description="La frase che prevede la riduzione della metà, copiata alla lettera dall'articolo")
 
@@ -80,8 +94,10 @@ def esegui(calcolo: Calcolo, giorno: date) -> str | None:
             return _ferie_maturate(calcolo)
         case ImportoNelTempo():
             return _importo(calcolo, giorno)
-        case PreavvisoRidotto(giorni_interi=n):
-            return f"Il preavviso è di {numero(n / 2)} giorni: {n} ridotti della metà."
+        case PreavvisoRidotto(giorni_interi=n, caso=caso):
+            if caso in casi_previsti(calcolo.regola):
+                return f"Il preavviso è di {numero(n / 2)} giorni: {n} ridotti della metà."
+            return f"Il preavviso è di {n} giorni: la riduzione della metà non vale in caso di {caso}."
 
 
 def numeri_dal_contratto(calcolo: Calcolo) -> list[str]:
@@ -103,6 +119,16 @@ def regola_dal_contratto(calcolo: Calcolo) -> str | None:
     Un conto esatto su una regola inventata resta sbagliato.
     """
     return calcolo.regola if isinstance(calcolo, PreavvisoRidotto) else None
+
+
+def casi_previsti(regola: str) -> set[CasoRecesso]:
+    """Per quali casi vale la riduzione, letto dalla frase del contratto. Vuoto se la frase non lo dice."""
+    return {caso for caso, forme in FORME_RECESSO.items() if re.search(forme, regola, re.IGNORECASE)}
+
+
+def dimezza(regola: str) -> bool:
+    """Vero se la frase parla davvero di una riduzione della metà."""
+    return re.search(r"\bmetà\b|dimezza|\b50 ?%|\b(?:50|cinquanta) per cento", regola, re.IGNORECASE) is not None
 
 
 def giorni_nel_mese(anno: int, mese: int, dal: date, al: date) -> int:

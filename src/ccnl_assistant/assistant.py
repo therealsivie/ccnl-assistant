@@ -7,7 +7,15 @@ from datetime import date
 
 import psycopg
 
-from ccnl_assistant.calcoli import compare, esegui, numeri_dal_contratto, parole, regola_dal_contratto
+from ccnl_assistant.calcoli import (
+    casi_previsti,
+    compare,
+    dimezza,
+    esegui,
+    numeri_dal_contratto,
+    parole,
+    regola_dal_contratto,
+)
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.embeddings import Embedder
 from ccnl_assistant.llm import LLM, RicercaLLM, RispostaLLM
@@ -100,7 +108,7 @@ def verifica(esito: RispostaLLM, trovati: Sequence[Chunk]) -> tuple[Fonte, ...] 
         if not all(compare(n, testo) for n in numeri_dal_contratto(esito.calcolo)):
             return None
         regola = regola_dal_contratto(esito.calcolo)
-        if regola is not None and not ("metà" in regola and passaggio_presente(regola, testo)):
+        if regola is not None and not (dimezza(regola) and casi_previsti(regola) and passaggio_presente(regola, testo)):
             return None
         for id_, frasi in passaggi.items():
             if regola and passaggio_presente(regola, per_id[id_].testo):

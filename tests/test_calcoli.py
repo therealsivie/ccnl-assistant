@@ -9,7 +9,9 @@ from ccnl_assistant.calcoli import (
     ImportoNelTempo,
     PreavvisoRidotto,
     Soglia,
+    casi_previsti,
     compare,
+    dimezza,
     esegui,
     in_lettere,
     mesi_maturati,
@@ -66,8 +68,30 @@ def test_importo_nel_tempo():
     assert esegui(c, date(2025, 8, 31)) is None  # nessun importo ancora in vigore
 
 
+@pytest.mark.parametrize(
+    ("regola", "casi"),
+    [
+        ("In caso di dimissioni i termini sono ridotti della metà", {"dimissioni"}),
+        ("Per il lavoratore dimissionario il preavviso è ridotto al 50%", {"dimissioni"}),
+        ("Il preavviso è dimezzato in caso di recesso da parte del lavoratore", {"dimissioni"}),
+        ("In caso di recesso dell'azienda i termini sono ridotti del 50 per cento", {"licenziamento"}),
+        ("In caso di licenziamento o dimissioni i termini sono ridotti della metà", {"licenziamento", "dimissioni"}),
+        ("I termini sono ridotti della metà", set()),
+    ],
+)
+def test_la_riduzione_si_riconosce_con_parole_diverse(regola, casi):
+    assert dimezza(regola)
+    assert casi_previsti(regola) == casi
+
+
+def test_una_frase_senza_riduzione():
+    assert not dimezza("In caso di dimissioni il preavviso è di 150 giorni")
+
+
 def test_preavviso_ridotto():
-    assert "7,5 giorni" in (esegui(PreavvisoRidotto(tipo="preavviso_ridotto", giorni_interi=15, regola=""), OGGI) or "")
+    regola = "In caso di dimissioni i termini sono ridotti della metà"
+    calcolo = PreavvisoRidotto(tipo="preavviso_ridotto", caso="dimissioni", giorni_interi=15, regola=regola)
+    assert "7,5 giorni" in (esegui(calcolo, OGGI) or "")
 
 
 def test_in_lettere():
