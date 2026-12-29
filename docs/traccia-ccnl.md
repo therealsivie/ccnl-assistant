@@ -32,7 +32,7 @@ Per ogni contratto, dall'alto verso il basso:
 
 | Fase | Contratti | Dipendenti | Quota del privato | Documenti | PDF completi | Convertiti | Verificati |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Fase 1 — CCNL di settore del privato | 159 | 14.891.131 | 95,6% | 633 | 30 | 1 | 0 |
+| Fase 1 — CCNL di settore del privato | 159 | 14.891.131 | 95,6% | 633 | 30 | 4 | 0 |
 | Fase 2 — Settore pubblico | 26 | 3.272.251 | — | 30 | 0 | 0 | 0 |
 | Fase 3 — Dirigenti del privato | 10 | 118.005 | 0,8% | 45 | 0 | 0 | 0 |
 | Fase 4 — Contratti aziendali nazionali | 39 | 176.105 | 1,1% | 186 | 0 | 0 | 0 |
@@ -48,15 +48,15 @@ Per ogni contratto, dall'alto verso il basso:
 | H011 | CCNL per i dipendenti da aziende del Terziario della Distribuzione e dei Servizi | CONFCOMMERCIO IMPRESE PER L'ITALIA | 2.555.539 | 2027-03-31 | 2026-02-03 | 2/2 (1 scansioni) |  |  | conversione provata su tre PDF, da caricare |
 | C011 | CCNL per i dipendenti dalle aziende metalmeccaniche e della installazione di impianti | FEDERMECCANICA; ASSISTAL; CONFINDUSTRIA | 1.743.897 | 2024-06-30 ⚠ | 2021-02-05 | 8/8 (7 scansioni) |  |  |  |
 | H05Y | CCNL per i dipendenti da aziende dei settori Pubblici Esercizi, Ristorazione Collettiva e Commerciale e Turis… | FIPE; LEGACOOP PRODUZIONE E SERVIZI; CONFCOOPERATIVE LAVORO… | 804.596 | 2027-12-31 | 2018-02-08 | 8/8 (7 scansioni) |  |  |  |
-| I100 | CCNL logistica, trasporto merci e spedizione (personale non dirigente) | AITI; ASSOESPRESSI; ASSOLOGISTICA; FEDESPEDI; FEDIT; FISI;… | 577.472 | 2027-12-31 | 2025-09-25 | 1/1 |  |  |  |
+| I100 | CCNL logistica, trasporto merci e spedizione (personale non dirigente) | AITI; ASSOESPRESSI; ASSOLOGISTICA; FEDESPEDI; FEDIT; FISI;… | 577.472 | 2027-12-31 | 2025-09-25 | 1/1 | `prova/logistica` |  | 92 articoli su 92. Mancano le sezioni Cooperazione e Artigiana, che cambiano alcuni articoli; i minimi risultano sotto l'art. 58 |
 | H052 | CCNL per i dipendenti da aziende del settore Turismo | FEDERALBERGHI; FAITA FEDERCAMPING; CONFCOMMERCIO IMPRESE PE… | 565.582 | 2027-12-31 | 1999-01-22 | 19/19 (10 scansioni) |  |  |  |
-| H501 | CCNL sulla disciplina del rapporto di lavoro domestico | FIDALDO (NUOVA COLLABORAZIONE - ASSINDATCOLF - ADLD - ADLC)… | 523.618 | 2028-10-31 | 2025-10-28 | 2/2 |  |  |  |
+| H501 | CCNL sulla disciplina del rapporto di lavoro domestico | FIDALDO (NUOVA COLLABORAZIONE - ASSINDATCOLF - ADLD - ADLC)… | 523.618 | 2028-10-31 | 2025-10-28 | 2/2 | `prova/domestico` |  | 56 articoli su 56. Mancano i minimi 2026, che sono nell'accordo dell'11/2/2026 |
 | C030 | CCNL Area Meccanica | CONFARTIGIANATO Autoriparazione; CONFARTIGIANATO Metalmecca… | 503.322 | 2026-12-31 | 2024-11-19 | 2/2 (2 scansioni) |  |  |  |
 | F012 | CCNL per i lavoratori dipendenti delle imprese edili ed affini e delle Cooperative | ANCE; LEGACOOP Produzione e Servizi; CONFCOOPERATIVE Lavoro… | 445.037 | 2028-06-30 | no | 4/4 (4 scansioni) |  |  |  |
 | T151 | CCNL Cooperative Sociali | AGCI IMPRESE SOCIALI; CONFCOOPERATIVE FEDERSOLIDARIETA'; LE… | 436.913 | 2025-12-31 ⚠ | 2011-12-16 | 6/6 (5 scansioni) |  |  |  |
 | K511 | CCNL per il personale dipendente da imprese esercenti servizi di pulizia e servizi integrati/multiservizi | AGCI SERVIZI; CONFCOOPERATIVE LAVORO E SERVIZI; LEGACOOP PR… | 403.136 | 2028-12-31 | 2011-05-31 | 4/4 (2 scansioni) |  |  |  |
 | C018 | CCNL per i lavoratori addetti alla piccola e media industria metalmeccanica ed alla installazione di impianti… | UNIONMECCANICA CONFAPI; CONFAPI | 395.443 | 2024-12-31 ⚠ | 2021-05-26 | 3/3 (3 scansioni) |  |  |  |
-| V212 | CCNL per la categoria delle Agenzie di somministrazione di lavoro | ASSOLAVORO | 393.211 | 2028-07-20 | 2025-07-21 | 1/1 |  |  |  |
+| V212 | CCNL per la categoria delle Agenzie di somministrazione di lavoro | ASSOLAVORO | 393.211 | 2028-07-20 | 2025-07-21 | 1/1 | `prova/somministrazione` |  | 88 articoli su 88. Allegati esclusi |
 | H442 | CCNL per i dipendenti degli studi e delle attività professionali | CONFPROFESSIONI | 341.015 | 2027-02-15 | 2024-02-16 | 1/1 (1 scansioni) |  |  |  |
 | J241 | CCNL per i quadri direttivi e per il personale delle aree professionali dipendenti dalle imprese creditizie,… | ABI | 258.443 | 2028-12-31 | 2025-07-14 | 1/1 (1 scansioni) |  |  |  |
 | B011 | CCNL per gli addetti dell'industria chimica, chimica-farmaceutica, fibre chimiche e settori abrasivi, lubrifi… | FEDERCHIMICA; FARMINDUSTRIA | 229.797 | 2028-06-30 | 2006-05-10 | 23/23 (15 scansioni) |  |  |  |
