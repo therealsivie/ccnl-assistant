@@ -71,17 +71,19 @@ up front, and picking the winner on the same questions used to measure it would 
 
 | Question set | Correct answers | Expected article cited | Correct refusals |
 | --- | --- | --- | --- |
-| [Main](eval/domande.jsonl), 25 + 5 unanswerable | 25 of 25 | 25 of 25 | 5 of 5 |
-| [Held-out](eval/domande-verifica.jsonl), 16 + 4 | 15 to 16 of 16 | 15 to 16 of 16 | 4 of 4 |
-| [Calculations](eval/domande-calcoli.jsonl), 13 + 1 | 13 of 13 | 13 of 13 | 1 of 1 |
+| [Main](eval/domande.jsonl), 25 + 5 unanswerable | 25 of 25 | 25 of 25 | 4 to 5 of 5 |
+| [Held-out](eval/domande-verifica.jsonl), 16 + 4 | 15 to 16 of 16 | 16 of 16 | 4 of 4 |
+| [Calculations](eval/domande-calcoli.jsonl), 13 + 1 | 12 to 13 of 13 | 12 to 13 of 13 | 1 of 1 |
+| [Everyday wording](eval/domande-parlato.jsonl), 16 + 4 | 16 of 16 | 16 of 16 | 4 of 4 |
 | [Real agreement](eval/domande-ced.jsonl), 18 + 4 | 18 of 18 | 18 of 18 | 4 of 4 |
 
 **This does not mean it is always right.** The sets are small, and errors found on them guided the fixes. "Correct" means that
 the expected value is in the answer: on the real agreement, some answers about paid leave are marked correct although they leave
-out a rule for recent hires.
+out a rule for recent hires. The worst error left is occasional: in one run out of four it halved the notice for a dismissal, a
+reduction that only applies to resignations.
 
 Every answer from the last run: [main](eval/risultati/risposte.md), [held-out](eval/risultati/risposte-verifica.md),
-[calculations](eval/risultati/risposte-calcoli.md), [real agreement](eval/risultati/risposte-ced.md).
+[calculations](eval/risultati/risposte-calcoli.md), [everyday wording](eval/risultati/risposte-parlato.md), [real agreement](eval/risultati/risposte-ced.md).
 
 ### What went wrong and how it was fixed
 
@@ -96,8 +98,14 @@ same for calculations: 8 to 9 of 13 before, 13 of 13 after.
 | "Yes... so it does not count": the answer contradicted itself, and the metric **scored it as correct** | The LLM only reads the threshold and the dates, and code decides; the metric now rejects answers that open with the wrong yes or no |
 | On long articles the LLM saw one part and missed the exception further down | Search on the parts, answer from the whole article |
 | With calculations in code, the LLM once applied a halved notice period that the older agreement does not have: exact maths on an invented rule | The clause that allows the reduction must be quoted, and code checks that it is in the article |
+| "Ticket" never appears in the agreement, so BM25 matched only words like "days", and its vote pushed the right article out of the top five | BM25 now searches the words of both versions together and casts one vote instead of two |
 
-Two things I tried did not survive. Asking the model to write out its reasoning in a JSON field improved the scores, but on one
+For the last one I wrote the everyday-wording questions first: 13 to 15 of 16 before, 16 of 16 after. My first idea, giving BM25
+only the rewritten question, helped on the invented agreement but hurt on the real one, which does say "ticket": the right article
+was in the top five 47 times out of 54 instead of 54. I chose the final version by comparing four options on all the question sets,
+so none of them is an independent check of this fix.
+
+Two other things I tried did not survive. Asking the model to write out its reasoning in a JSON field improved the scores, but on one
 question the provider's safety filter cut off 7 requests out of 12; with built-in reasoning it was 0 out of 24. And asking
 it to state the rule before saying yes or no made it worse, so I removed it.
 
@@ -119,7 +127,7 @@ this set, so its score is not an independent check.
 ```bash
 uv run python -m ccnl_assistant.evaluation ricerca                     # retrieval, no key needed
 uv run python -m ccnl_assistant.evaluation risposte                    # citations and refusals, calls the LLM
-uv run python -m ccnl_assistant.evaluation risposte --serie verifica   # or calcoli, ced
+uv run python -m ccnl_assistant.evaluation risposte --serie verifica   # or calcoli, parlato, ced
 ```
 
 The script also counts questions refused by mistake: a system that always says "I don't know" would otherwise get full marks

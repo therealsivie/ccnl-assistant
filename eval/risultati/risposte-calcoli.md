@@ -1,4 +1,4 @@
-# Risposte (2026-12-28)
+# Risposte (2026-12-29)
 
 Modello: `claude-haiku-5-5`.
 
@@ -26,5 +26,5 @@ Modello: `claude-haiku-5-5`.
 | Quanto prende al minimo un B3? | 2025-12-31 | Non lo so: il minimo decorre dal giorno dopo. | Non lo so: non trovo la risposta negli articoli in vigore alla data indicata. | nessuno | - |
 | Sono un A2 e mi dimetto: quanti giorni di preavviso? | 2026-06-15 | 45 giorni: 90 ridotti della metà. | Il preavviso è di 45 giorni: 90 ridotti della metà. | art-60@2025 | sì |
 | Un D1 che si dimette quanto preavviso deve dare? | 2026-06-15 | 7,5 giorni: 15 ridotti della metà. | Il preavviso è di 7,5 giorni: 15 ridotti della metà. | art-60@2025 | sì |
-| L'azienda licenzia un B1: quanto preavviso? | 2026-06-15 | 60 giorni di calendario. | In caso di licenziamento non per giusta causa, per un B1 il preavviso è di 60 giorni di calendario. La riduzione della metà riguarda solo le dimissioni, quindi non si applica. | art-60@2025 | sì |
-| Sono un A1 e mi dimetto: quanti giorni di preavviso? | 2023-06-15 | 90 giorni: nel vecchio contratto non c'era la riduzione. | Per un livello A1 che si dimette, il preavviso è di 90 giorni di calendario. | art-60@2022 | sì |
+| L'azienda licenzia un B1: quanto preavviso? | 2026-06-15 | 60 giorni di calendario. | In caso di licenziamento non per giusta causa, per un dipendente di livello B1 il preavviso è di 60 giorni di calendario. | art-60@2025 | sì |
+| Sono un A1 e mi dimetto: quanti giorni di preavviso? | 2023-06-15 | 90 giorni: nel vecchio contratto non c'era la riduzione. | Per un livello A1, in caso di dimissioni il preavviso è di 90 giorni di calendario. | art-60@2022 | sì |
