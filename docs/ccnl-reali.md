@@ -70,6 +70,8 @@ Gli allegati non sono inclusi.
 - `CARTELLA_DATI` indica una cartella sola, senza le sottocartelle: metti lì tutti i contratti che vuoi usare. Se sono più
   di uno, nella pagina compare un menu per scegliere.
 - Un contratto scaduto ma ancora applicato in attesa del rinnovo va indicato a mano, allungando la data finale.
+- Alcuni PDF di rinnovo lasciano tra parentesi quadre il testo sostituito. Viene tolto solo se c'era nel vecchio articolo, altrimenti è segnalato.
+- Meglio il PDF pubblicato da chi ha firmato il contratto: nella versione di un editore gli aumenti del Commercio 2024 differivano di un centesimo.
 - Se in un contratto la numerazione degli articoli ricomincia in ogni sezione, la conversione ne tiene solo una parte.
 - Le modifiche parziali ("al comma 2 le parole X sono sostituite da Y") vengono riportate sotto il vecchio testo, non applicate.
 - I risultati della valutazione valgono per il contratto inventato. Per uno reale servono domande nuove.

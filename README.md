@@ -63,10 +63,19 @@ This turns a PDF into the Markdown file the app loads. A renewal that lists only
 tables are read from their drawn lines. Tables without borders are rebuilt by the LLM and discarded if a single word differs from the
 original. Anything doubtful goes to a `.controlli.txt` file with the page to check.
 
-On the two PDFs of the real agreement (262 pages) it found every article of the earlier hand-written converter, plus one that converter
-had silently merged into its neighbour, and put back a table it had attached to the wrong article. **That is one agreement, and the
-tool was tuned on it**: other layouts still have to be tried. Scans need OCR first, and an agreement whose article numbers restart in each
-section is not supported.
+Tried on two agreements, five PDFs and about 1,600 pages:
+
+| Agreement | Checked against | Result |
+| --- | --- | --- |
+| Data-processing centres, 2022 and 2025 renewal | an earlier hand-written converter | every article found, plus one it had merged into its neighbour |
+| Commerce, 2019 (598 pages) | the table of contents printed in the PDF | 259 of 259 articles, all with the right heading |
+| Commerce, 2024 renewal | the official 2026 consolidated text | all 20 changed articles found; 18 match closely, the other two are laid out differently in the official text |
+
+The second agreement was new to the tool and exposed real bugs: words hyphenated at line ends, footnote numbers glued to figures
+("2019" + note 23 = "201923"), replaced text left in square brackets, and **two articles the LLM skipped without any error**. Code now
+looks for article headings on its own, asks the LLM again about the ones it missed, and reports any still missing.
+
+Scans need OCR first, and an agreement whose article numbers restart in each section is not supported.
 
 Restart to load the new file. Several agreements can live in the same folder: the page then shows a menu to choose one. Loading stops with
 the file name and the reason if an article would be lost, or if two versions of an agreement overlap.
@@ -181,7 +190,7 @@ on refusals.
 - Only four kinds of calculation run in code. For anything else the LLM still does the maths.
 - A question that mentions a year is still answered for the selected date.
 - Only one real agreement has been evaluated. A new one can be loaded, but its answers need their own questions to be trusted.
-- PDF conversion has been tried on one agreement only, and the points it flags need a human look.
+- PDF conversion has been tried on two agreements only, and the points it flags need a human look.
 - Annexes of the real agreement are not loaded.
 - Each question takes at least two LLM calls.
 
