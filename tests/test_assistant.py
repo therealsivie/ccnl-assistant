@@ -38,6 +38,20 @@ def test_senza_citazioni_valide_non_lo_so(conn, embedder, citazioni):
     assert r.trovati
 
 
+def test_se_l_llm_dice_che_non_c_e_non_lo_so(conn, embedder):
+    # Una citazione vera non basta: il testo può parlare dell'argomento senza rispondere
+    llm = LLMFinto("Gli articoli non lo dicono.", [(BUONO_PASTO, FRASE)], nel_testo=False)
+    r = rispondi(conn, embedder, llm, "valore del buono pasto", CCNL, OGGI)
+    assert (r.testo, r.fonti) == (NON_LO_SO, ())
+
+
+@pytest.mark.parametrize(("giorno", "valida"), [(date(2025, 12, 31), False), (date(2026, 1, 1), True)])
+def test_una_regola_vale_solo_dalla_sua_decorrenza(conn, embedder, giorno, valida):
+    llm = LLMFinto("Vale 8 euro.", [(BUONO_PASTO, FRASE)], decorre_dal=date(2026, 1, 1))
+    r = rispondi(conn, embedder, llm, "valore del buono pasto", CCNL, giorno)
+    assert r.testo == ("Vale 8 euro." if valida else NON_LO_SO)
+
+
 def test_passaggio_presente():
     testo = "Il preavviso è di 30 giorni.\nIn caso di dimissioni è ridotto della metà.\n| C2 | 1.950 euro |"
     assert passaggio_presente("il preavviso è di 30 giorni. In caso di dimissioni", testo)

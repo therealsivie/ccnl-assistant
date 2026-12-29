@@ -28,7 +28,7 @@ from ccnl_assistant.retrieval import Metodo, cerca
 
 DOMANDE = Path("eval")
 RISULTATI = Path("eval/risultati")
-VALORI_K = (1, 3, 5)
+VALORI_K = (1, 3, 5, 8)  # 8 è quanti ne riceve l'LLM
 
 
 def valuta_ricerca(conn: psycopg.Connection, embedder: Embedder, casi: Sequence[Caso]) -> str:

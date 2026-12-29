@@ -53,7 +53,10 @@ class Decorrenza(BaseModel):
 
 
 class ImportoNelTempo(BaseModel):
-    """Un importo che il contratto fissa a partire da una o più date."""
+    """Un importo che il contratto fissa a partire da una o più date.
+
+    Solo se la risposta è l'importo così com'è: non se va moltiplicato, sommato o diviso.
+    """
 
     tipo: Literal["importo_nel_tempo"]
     voce: str = Field(description='Che cos\'è, es. "Paga base del livello IV"')
@@ -233,6 +236,16 @@ def parole(testo: str) -> str:
 
 
 def compare(valore: str, testo: str) -> bool:
-    """Vero se il valore è nel testo, in cifre o in lettere."""
-    forme = [valore, in_lettere(int(valore))] if valore.isdigit() and int(valore) < 1000 else [valore]
-    return any(parole(f) in parole(testo) for f in forme)
+    """Vero se il valore è nel testo, in cifre o in lettere.
+
+    La valuta non conta: l'LLM scrive "1.649,30 euro", la tabella "€ 1.649,30".
+    """
+    valore = re.sub(r"€|\beuro\b", "", valore, flags=re.IGNORECASE).strip()
+    if not valore:
+        return False
+    if re.fullmatch(r"\d[\d.,]*", valore):
+        # Il numero intero: "649,30" non è in "11.649,30"
+        if re.search(rf"(?<!\d)(?<!\d[.,]){re.escape(valore)}(?![.,]?\d)", testo):
+            return True
+        return valore.isdigit() and int(valore) < 1000 and parole(in_lettere(int(valore))) in parole(testo)
+    return parole(valore) in parole(testo)

@@ -103,3 +103,12 @@ def test_compare():
     assert compare("26", "nella misura di ventisei giorni")
     assert compare("1.950 euro", "| C2 | 1.950 euro |")
     assert not compare("15", "entro 150 giorni")
+
+
+def test_la_valuta_non_conta_ma_il_numero_si():
+    riga = "| V | € 1.649,30 | € 1.689,53 |"
+    assert compare("1.649,30 euro", riga)
+    assert compare("€ 1.689,53", riga)
+    assert not compare("1.649,31 euro", riga)
+    assert not compare("649,30 euro", "| V | 11.649,30 |")
+    assert not compare("euro", riga)

@@ -1,5 +1,6 @@
 import os
 from collections.abc import Iterator, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -33,11 +34,20 @@ class EmbedderFinto:
 class LLMFinto:
     """Cerca con la domanda così com'è e dà una risposta decisa dal test. Ricorda l'ultimo messaggio ricevuto."""
 
-    def __init__(self, risposta: str = "", citazioni: Sequence[tuple[str, str]] = (), calcolo: Calcolo | None = None):
+    def __init__(
+        self,
+        risposta: str = "",
+        citazioni: Sequence[tuple[str, str]] = (),
+        calcolo: Calcolo | None = None,
+        nel_testo: bool = True,
+        decorre_dal: date | None = None,
+    ):
         self.messaggio = ""
         self._esito = RispostaLLM(
             risposta=risposta,
             citazioni=[Citazione(articolo=a, passaggio=p) for a, p in citazioni],
+            nel_testo=nel_testo,
+            decorre_dal=decorre_dal,
             calcolo=calcolo,
         )
 

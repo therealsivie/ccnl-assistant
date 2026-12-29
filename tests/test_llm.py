@@ -13,7 +13,13 @@ from ccnl_assistant.config import Impostazioni
 from ccnl_assistant.llm import ErroreLLM, RispostaInutilizzabile, RispostaLLM, crea_llm, riprova
 
 VALIDA = json.dumps(
-    {"risposta": "8 euro", "citazioni": [{"articolo": "art-43", "passaggio": "8 euro"}], "calcolo": None}
+    {
+        "risposta": "8 euro",
+        "citazioni": [{"articolo": "art-43", "passaggio": "8 euro"}],
+        "nel_testo": True,
+        "decorre_dal": None,
+        "calcolo": None,
+    }
 )
 
 

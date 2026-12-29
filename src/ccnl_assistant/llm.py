@@ -1,6 +1,7 @@
 """Che cosa chiediamo a un LLM, qualunque sia il provider. Gli adattatori sono in llm_anthropic e llm_openai."""
 
 from collections.abc import Callable
+from datetime import date
 from typing import Protocol
 
 from pydantic import BaseModel, Field
@@ -30,6 +31,13 @@ class RispostaLLM(BaseModel):
 
     risposta: str = Field(description="La risposta alla domanda, in italiano")
     citazioni: list[Citazione] = Field(description="Gli articoli usati; lista vuota se la risposta non c'è")
+    nel_testo: bool = Field(
+        description="true se gli articoli contengono la regola che decide la domanda, anche con altre parole o con "
+        "un calcolo; false se la regola non c'è o sta in un testo a cui rimandano"
+    )
+    decorre_dal: date | None = Field(
+        description="La data da cui il testo fa valere la regola riportata, anche se è futura. Null se non la indica"
+    )
     calcolo: Calcolo | None = Field(description="Solo se la domanda richiede uno di questi calcoli, altrimenti null")
 
 
