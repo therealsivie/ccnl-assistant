@@ -18,6 +18,11 @@
 {"domanda": "Il 4 ottobre è festivo?", "data": "2026-12-28", "atteso": "commercio:art-157@2023-04-01", "risposta": "Sì, festa di San Francesco d'Assisi.", "valori": ["festività", "festivo", "festiva", "San Francesco"]}
 {"domanda": "Quanto preavviso spettava a un secondo livello licenziato dopo sei anni?", "data": "2022-06-15", "atteso": "commercio:art-247@2015-04-01", "risposta": "45 giorni di calendario.", "valori": ["45 giorni"]}
 {"domanda": "Quanto valeva uno scatto di anzianità per un quarto livello?", "data": "2022-06-15", "atteso": "commercio:art-205@2015-04-01", "risposta": "20,66 euro.", "valori": ["20,66"]}
-{"domanda": "Quanto prende al mese di paga base un quarto livello?", "data": "2026-12-28", "atteso": null, "risposta": "Non è nel testo caricato: gli importi sono in tabelle allegate. Gli aumenti da soli non bastano.", "valori": []}
+{"domanda": "Quanto prende al mese di paga base un quarto livello?", "data": "2026-12-28", "atteso": "commercio:tabella-l@2026-11-01", "risposta": "1.292,46 euro.", "valori": ["1.292,46", "1292,46"]}
 {"domanda": "Quanto costa l'abbonamento ai mezzi pagato dall'azienda?", "data": "2026-12-28", "atteso": null, "risposta": "Il contratto non ne parla.", "valori": []}
 {"domanda": "Quanto vale il buono pasto giornaliero?", "data": "2026-12-28", "atteso": null, "risposta": "Il contratto nazionale non fissa un importo.", "valori": []}
+{"domanda": "Quanto prende in tutto al mese un quinto livello, contingenza compresa?", "data": "2026-12-28", "atteso": "commercio:tabella-l@2026-11-01", "risposta": "1.689,63 euro lordi.", "valori": ["1.689,63", "1689,63"]}
+{"domanda": "Qual è la paga base di un quarto livello?", "data": "2025-12-15", "atteso": "commercio:tabella-i@2025-11-01", "risposta": "1.257,46 euro.", "valori": ["1.257,46", "1257,46"]}
+{"domanda": "Qual è la paga base di un quarto livello?", "data": "2027-02-15", "atteso": "commercio:tabella-m@2027-02-01", "risposta": "1.332,46 euro.", "valori": ["1.332,46", "1332,46"]}
+{"domanda": "Che paga base aveva un terzo livello?", "data": "2021-06-15", "atteso": "commercio:tabella-e@2018-03-01", "risposta": "1.263,15 euro.", "valori": ["1.263,15", "1263,15"]}
+{"domanda": "Quanto prende al mese un dirigente?", "data": "2026-12-28", "atteso": null, "risposta": "Il contratto non riguarda i dirigenti.", "valori": []}

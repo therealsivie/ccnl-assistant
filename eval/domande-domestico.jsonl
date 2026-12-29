@@ -14,5 +14,10 @@
 {"domanda": "È nato mio figlio, sono un domestico: quanti giorni di permesso ho?", "data": "2026-12-28", "atteso": "domestico:art-19@2025-11-01", "risposta": "2 giornate retribuite.", "valori": ["2 giornate", "2 giorni", "due giornate", "due giorni"]}
 {"domanda": "Mi sposo e faccio la colf: ho diritto a un congedo?", "data": "2026-12-28", "atteso": "domestico:art-24@2025-11-01", "risposta": "Sì, 15 giorni di calendario.", "valori": ["15 giorni"]}
 {"domanda": "Spetta la quattordicesima alla colf?", "data": "2026-12-28", "atteso": null, "risposta": "Il contratto prevede solo la tredicesima: non dice nulla della quattordicesima.", "valori": []}
-{"domanda": "Quanto è la paga oraria minima di una colf livello B?", "data": "2026-12-28", "atteso": null, "risposta": "Non è nel testo caricato: i minimi 2026 sono in un accordo separato.", "valori": []}
+{"domanda": "Quanto è la paga oraria minima di una colf livello B?", "data": "2026-12-28", "atteso": "domestico:tabella-a-l@2026-01-01", "risposta": "7,01 euro.", "valori": ["7,01"]}
 {"domanda": "Quanti giorni di ferie aveva una colf?", "data": "2024-06-15", "atteso": null, "risposta": "Non c'è un contratto caricato per quella data.", "valori": []}
+{"domanda": "Quanto devo dare al mese a una badante convivente livello CS?", "data": "2026-12-28", "atteso": "domestico:tabella-a-l@2026-01-01", "risposta": "1.193,84 euro.", "valori": ["1.193,84", "1193,84"]}
+{"domanda": "Quanto prende all'ora una baby sitter B Super che non convive?", "data": "2026-12-28", "atteso": "domestico:tabella-a-l@2026-01-01", "risposta": "7,45 euro, più 0,84 euro fino ai sei anni del bambino.", "valori": ["7,45"]}
+{"domanda": "Quanto vale al giorno vitto e alloggio?", "data": "2026-12-28", "atteso": "domestico:tabella-a-l@2026-01-01", "risposta": "6,66 euro.", "valori": ["6,66"]}
+{"domanda": "Quanto è la paga oraria minima di una colf livello B?", "data": "2025-12-15", "atteso": null, "risposta": "I minimi caricati partono dal 1° gennaio 2026.", "valori": []}
+{"domanda": "Quanto è la paga oraria minima di una colf livello B?", "data": "2027-01-15", "atteso": null, "risposta": "I minimi cambiano ogni 1° gennaio: quelli del 2027 non sono caricati.", "valori": []}
