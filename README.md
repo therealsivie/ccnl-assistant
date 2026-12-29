@@ -80,6 +80,11 @@ Scans need OCR first, and an agreement whose article numbers restart in each sec
 Restart to load the new file. Several agreements can live in the same folder: the page then shows a menu to choose one. Loading stops with
 the file name and the reason if an article would be lost, or if two versions of an agreement overlap.
 
+Pay tables often sit in an annex or in a separate document, and change more often than the agreement. [`tabelle.py`](scripts/tabelle.py)
+reads the ones for commerce and domestic work without an LLM. **Each table has its own validity dates**, so an old wage is never a
+candidate. For commerce, code checks that every wage equals the previous one plus the increase written in the agreement: 110 wages, no
+mismatch, and two totals misprinted in the official PDF.
+
 ## Results
 
 [30 questions](eval/domande.jsonl), written before the retriever: 25 have an answer, 5 do not. Some are deliberately
@@ -107,8 +112,8 @@ up front, and picking the winner on the same questions used to measure it would 
 | [Calculations](eval/domande-calcoli.jsonl) | 13 of 13 | 1 of 1 |
 | [Everyday wording](eval/domande-parlato.jsonl) | 16 of 16 | 4 of 4 |
 | Real: [data-processing centres](eval/domande-ced.jsonl) | 18 of 18 | 4 of 4 |
-| Real: [commerce](eval/domande-commercio.jsonl) | 20 of 20 | 3 of 3 |
-| Real: [domestic work](eval/domande-domestico.jsonl) | 15 of 15 | 3 of 3 |
+| Real: [commerce](eval/domande-commercio.jsonl) | 25 of 25 | 3 of 3 |
+| Real: [domestic work](eval/domande-domestico.jsonl) | 19 of 19 | 4 of 4 |
 | Real: [temporary work agencies](eval/domande-somministrazione.jsonl) | 15 of 15 | 2 of 2 |
 
 **This does not mean it is always right.**
@@ -117,7 +122,7 @@ up front, and picking the winner on the same questions used to measure it would 
 - LLMs vary between runs. While fixing the last errors, a few questions flipped between a right answer and "I don't know" when repeated
   16 times. One, about pay on public holidays, was still refused 3 times out of 16.
 - "Correct" means that the expected value is in the answer. Some answers about paid leave are marked correct although they leave out part
-  of the rule, such as the hours that replace abolished public holidays.
+  of the rule, such as the hours that replace abolished public holidays, or the hourly allowance for baby sitters on top of their pay.
 
 When in doubt the system is built to refuse: a missing answer does less harm than a wrong one.
 
@@ -162,8 +167,8 @@ Retrieval with the hybrid method, using the question as typed:
 | Agreement | recall@1 | recall@5 | recall@8 |
 | --- | --- | --- | --- |
 | Data-processing centres, 18 questions | 0.67 | 0.89 | 1.00 |
-| Commerce, 20 | 0.70 | 0.95 | 0.95 |
-| Domestic work, 15 | 0.53 | 0.87 | 0.93 |
+| Commerce, 25 | 0.60 | 0.92 | 0.92 |
+| Domestic work, 19 | 0.47 | 0.89 | 0.95 |
 | Temporary work agencies, 15 | 0.87 | 1.00 | 1.00 |
 
 In the app the LLM also rewrites the question, and in that setting the right article was in the first eight every time.
@@ -210,10 +215,10 @@ on refusals.
 - The check proves that the clause exists, not that it is the right one or that no exception applies.
 - Only four kinds of calculation run in code. For anything else the LLM still does the maths.
 - A question that mentions a year is still answered for the selected date.
-- Four real agreements have been evaluated, with 15 to 20 answerable questions each. A new one can be loaded, but needs its own questions to be trusted.
-- Pay tables published separately are missing: it cannot tell the base pay for commerce or the 2026 minimum wage for domestic work.
+- Four real agreements have been evaluated, with 15 to 25 answerable questions each. A new one can be loaded, but needs its own questions to be trusted.
+- Pay tables have to be added by hand when they come out: the ones for domestic work expire on 31 December 2026.
 - PDF conversion has been tried on a handful of agreements, and the points it flags need a human look.
-- Annexes of the real agreements are not loaded.
+- Annexes of the real agreements are not loaded, apart from the pay tables of commerce and domestic work.
 - Each question takes at least two LLM calls.
 
 ## Development

@@ -45,12 +45,12 @@ Per ogni contratto, dall'alto verso il basso:
 
 | Codice | Contratto | Datori | Dipendenti | Scadenza | Testo completo | PDF | Convertito | Verificato | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| H011 | CCNL per i dipendenti da aziende del Terziario della Distribuzione e dei Servizi | CONFCOMMERCIO IMPRESE PER L'ITALIA | 2.555.539 | 2027-03-31 | 2026-02-03 | 2/2 (1 scansioni) | `commercio` | sì | 2019 e testo 2026, 23 domande. Mancano le tabelle della paga base, che sono allegate; due tabelle del 2019 senza colonne |
+| H011 | CCNL per i dipendenti da aziende del Terziario della Distribuzione e dei Servizi | CONFCOMMERCIO IMPRESE PER L'ITALIA | 2.555.539 | 2027-03-31 | 2026-02-03 | 2/2 (1 scansioni) | `commercio` | sì | 2019 e testo 2026, 28 domande. Paghe da aprile 2015 a marzo 2027; due tabelle del 2019 senza colonne |
 | C011 | CCNL per i dipendenti dalle aziende metalmeccaniche e della installazione di impianti | FEDERMECCANICA; ASSISTAL; CONFINDUSTRIA | 1.743.897 | 2024-06-30 ⚠ | 2021-02-05 | 8/8 (7 scansioni) |  |  |  |
 | H05Y | CCNL per i dipendenti da aziende dei settori Pubblici Esercizi, Ristorazione Collettiva e Commerciale e Turis… | FIPE; LEGACOOP PRODUZIONE E SERVIZI; CONFCOOPERATIVE LAVORO… | 804.596 | 2027-12-31 | 2018-02-08 | 8/8 (7 scansioni) |  |  |  |
 | I100 | CCNL logistica, trasporto merci e spedizione (personale non dirigente) | AITI; ASSOESPRESSI; ASSOLOGISTICA; FEDESPEDI; FEDIT; FISI;… | 577.472 | 2027-12-31 | 2025-09-25 | 1/1 | `prova/logistica` |  | 92 articoli su 92. Mancano le sezioni Cooperazione e Artigiana, che cambiano alcuni articoli; i minimi risultano sotto l'art. 58 |
 | H052 | CCNL per i dipendenti da aziende del settore Turismo | FEDERALBERGHI; FAITA FEDERCAMPING; CONFCOMMERCIO IMPRESE PE… | 565.582 | 2027-12-31 | 1999-01-22 | 19/19 (10 scansioni) |  |  |  |
-| H501 | CCNL sulla disciplina del rapporto di lavoro domestico | FIDALDO (NUOVA COLLABORAZIONE - ASSINDATCOLF - ADLD - ADLC)… | 523.618 | 2028-10-31 | 2025-10-28 | 2/2 | `domestico` | sì | 56 articoli su 56, 18 domande. Mancano i minimi 2026, che sono nell'accordo dell'11/2/2026 |
+| H501 | CCNL sulla disciplina del rapporto di lavoro domestico | FIDALDO (NUOVA COLLABORAZIONE - ASSINDATCOLF - ADLD - ADLC)… | 523.618 | 2028-10-31 | 2025-10-28 | 2/2 | `domestico` | sì | 56 articoli su 56, 23 domande. Minimi 2026 caricati: da aggiungere quelli del 2027 |
 | C030 | CCNL Area Meccanica | CONFARTIGIANATO Autoriparazione; CONFARTIGIANATO Metalmecca… | 503.322 | 2026-12-31 | 2024-11-19 | 2/2 (2 scansioni) |  |  |  |
 | F012 | CCNL per i lavoratori dipendenti delle imprese edili ed affini e delle Cooperative | ANCE; LEGACOOP Produzione e Servizi; CONFCOOPERATIVE Lavoro… | 445.037 | 2028-06-30 | no | 4/4 (4 scansioni) |  |  |  |
 | T151 | CCNL Cooperative Sociali | AGCI IMPRESE SOCIALI; CONFCOOPERATIVE FEDERSOLIDARIETA'; LE… | 436.913 | 2025-12-31 ⚠ | 2011-12-16 | 6/6 (5 scansioni) |  |  |  |

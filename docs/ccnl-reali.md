@@ -26,6 +26,29 @@ Il convertitore risolve quattro problemi tipici dei contratti veri:
 
 Gli allegati non sono inclusi.
 
+## Le tabelle delle paghe
+
+Per Commercio e Lavoro domestico le paghe stanno in allegati o accordi separati. Dopo aver convertito i due contratti:
+
+```bash
+uv run python scripts/tabelle.py
+```
+
+Servono `fonti/commercio-2019.pdf`, `fonti/commercio-2026.pdf` e, per il domestico, i documenti scaricati con
+`traccia.py scarica H501`. Lo script segnala i numeri che non tornano. I totali dei Quadri di novembre 2015 e giugno 2016 sono
+sbagliati di 10 euro già nel PDF ufficiale, e restano come sono stampati.
+
+In un file scritto a mano una tabella si indica così, con date comprese in quelle del contratto:
+
+```markdown
+### Tabella A — Minimi retributivi
+
+Validità: dal 1 gennaio 2026 al 31 dicembre 2026
+```
+
+**I minimi del lavoro domestico cambiano ogni 1° gennaio:** quelli caricati valgono fino al 31 dicembre 2026. Senza la tabella
+nuova la risposta è "non lo so".
+
 ## Un altro contratto
 
 L'elenco di tutti i contratti, con lo stato di avanzamento, è in [traccia-ccnl.md](traccia-ccnl.md). I primi due passi si
