@@ -76,6 +76,7 @@ h1, h2, h3 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .suggerite.nascoste { display: none; }
 .suggerite button { flex: none; white-space: nowrap; font-size: 14px; }
 .suggerite .tutte { background: transparent; border-color: var(--testo); }
+.invito { display: block; margin: 0 0 10px 3px; padding: 0; text-align: left; font-size: 14px; background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; }
 .scrivi { display: flex; gap: 8px; }
 .scrivi input { flex: 1; min-width: 0; padding: 10px 16px; background: var(--foglio); border: 1px solid var(--riga); border-radius: 22px; }
 .scrivi button { padding: 10px 18px; background: var(--testo); color: var(--fondo); border: 0; border-radius: 22px; }

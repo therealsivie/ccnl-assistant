@@ -212,6 +212,7 @@ function accendi(si) {
   $("llm").setAttribute("aria-checked", si);
   $("testo").placeholder = si ? "Scrivi una domanda" : "Cerca tra le domande registrate";
   $("opzioni").hidden = !si;
+  $("invito").hidden = si || $("llm").hidden;
   $("suggerite").classList.toggle("nascoste", si);
   $("data").disabled = !si;
   $("riga-chiave").hidden = !serveChiave;
@@ -226,10 +227,15 @@ async function controllaLLM() {
     const stato = await r.json();
     serveChiave = stato.acceso !== true;
     $("llm").hidden = !window.isSecureContext || (serveChiave && stato.chiave_personale !== true);
+    $("invito").hidden = acceso || $("llm").hidden;
+    if (!serveChiave) $("invito").textContent = "Fai una domanda tua: accendi l'LLM";
   } catch {} // senza PHP restano le risposte registrate
 }
 
-$("llm").onclick = () => accendi(!acceso);
+$("llm").onclick = $("invito").onclick = () => {
+  accendi(!acceso);
+  if (acceso) $(serveChiave ? "chiave" : "testo").focus();
+};
 $("indietro").onclick = () => document.body.classList.remove("in-chat");
 $("chiudi").onclick = () => $("tutte").close();
 $("data").value = oggi;
