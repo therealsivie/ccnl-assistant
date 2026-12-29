@@ -33,7 +33,7 @@ flowchart LR
         C --> F
         F --> K[BM25] --> R[Rank fusion]
         F --> V[Vectors] --> R
-        R -->|top 5| L[LLM reads the rule] --> G{Quoted clauses and<br>numbers in the article?}
+        R -->|top 8| L[LLM reads the rule] --> G{Quoted clauses and<br>numbers in the article?}
         G -->|yes| K2[Code does the maths] --> OK[Answer + clauses]
         G -->|no| NO[I don't know]
     end
@@ -87,34 +87,44 @@ awkward, such as a pay table that only applies from a later date.
 
 **Retrieval**, on the 25 questions with an answer ([every miss](eval/risultati/ricerca.md)):
 
-| Method | recall@1 | recall@3 | recall@5 |
-| --- | --- | --- | --- |
-| BM25 | 0.76 | 0.88 | 0.96 |
-| Vectors | **0.88** | **0.96** | 0.96 |
-| Hybrid (used by the app) | 0.80 | 0.92 | 0.96 |
+| Method | recall@1 | recall@3 | recall@5 | recall@8 |
+| --- | --- | --- | --- | --- |
+| BM25 | 0.76 | 0.88 | 0.96 | **1.00** |
+| Vectors | **0.88** | **0.96** | 0.96 | 0.96 |
+| Hybrid (used by the app) | 0.80 | 0.92 | 0.96 | **1.00** |
 
 Hybrid search did **not** beat plain vectors here. The questions are phrased the way an employee would ask them, so they
 share few words with the agreement; BM25 then latches onto common words like "days", and rank fusion gives its vote the
-same weight. The gap is two questions out of 25, too small to call a winner. I kept hybrid because it was the design chosen
+same weight. At recall@1 the gap is two questions out of 25, too small to call a winner. I kept hybrid because it was the design chosen
 up front, and picking the winner on the same questions used to measure it would overstate the result.
 
-**Answers**, with `claude-haiku-5-5`. LLMs vary between runs, so each set was run four times and the table shows the range:
+**Answers**, with `claude-haiku-5-5`, one run of the current code:
 
-| Question set | Correct answers | Expected article cited | Correct refusals |
-| --- | --- | --- | --- |
-| [Main](eval/domande.jsonl), 25 + 5 unanswerable | 25 of 25 | 25 of 25 | 4 to 5 of 5 |
-| [Held-out](eval/domande-verifica.jsonl), 16 + 4 | 15 to 16 of 16 | 16 of 16 | 4 of 4 |
-| [Calculations](eval/domande-calcoli.jsonl), 13 + 1 | 12 to 13 of 13 | 12 to 13 of 13 | 1 of 1 |
-| [Everyday wording](eval/domande-parlato.jsonl), 16 + 4 | 16 of 16 | 16 of 16 | 4 of 4 |
-| [Real agreement](eval/domande-ced.jsonl), 18 + 4 | 18 of 18 | 18 of 18 | 4 of 4 |
+| Question set | Correct answers | Correct refusals |
+| --- | --- | --- |
+| [Main](eval/domande.jsonl) | 25 of 25 | 5 of 5 |
+| [Held-out](eval/domande-verifica.jsonl) | 16 of 16 | 4 of 4 |
+| [Calculations](eval/domande-calcoli.jsonl) | 13 of 13 | 1 of 1 |
+| [Everyday wording](eval/domande-parlato.jsonl) | 16 of 16 | 4 of 4 |
+| Real: [data-processing centres](eval/domande-ced.jsonl) | 18 of 18 | 4 of 4 |
+| Real: [commerce](eval/domande-commercio.jsonl) | 20 of 20 | 3 of 3 |
+| Real: [domestic work](eval/domande-domestico.jsonl) | 15 of 15 | 3 of 3 |
+| Real: [temporary work agencies](eval/domande-somministrazione.jsonl) | 15 of 15 | 2 of 2 |
 
-**This does not mean it is always right.** The sets are small, and errors found on them guided the fixes. "Correct" means that
-the expected value is in the answer: on the real agreement, some answers about paid leave are marked correct although they leave
-out a rule for recent hires. The worst error left is occasional: in one run out of four it halved the notice for a dismissal, a
-reduction that only applies to resignations. Code now checks which party the clause names, but these figures predate that fix.
+**This does not mean it is always right.**
 
-Every answer from the last run: [main](eval/risultati/risposte.md), [held-out](eval/risultati/risposte-verifica.md),
-[calculations](eval/risultati/risposte-calcoli.md), [everyday wording](eval/risultati/risposte-parlato.md), [real agreement](eval/risultati/risposte-ced.md).
+- The sets are small, and the errors found on them guided the fixes, so none of them is an independent check any more.
+- LLMs vary between runs. While fixing the last errors, a few questions flipped between a right answer and "I don't know" when repeated
+  16 times. One, about pay on public holidays, was still refused 3 times out of 16.
+- "Correct" means that the expected value is in the answer. Some answers about paid leave are marked correct although they leave out part
+  of the rule, such as the hours that replace abolished public holidays.
+
+When in doubt the system is built to refuse: a missing answer does less harm than a wrong one.
+
+Every answer: [main](eval/risultati/risposte.md), [held-out](eval/risultati/risposte-verifica.md),
+[calculations](eval/risultati/risposte-calcoli.md), [everyday wording](eval/risultati/risposte-parlato.md),
+[data-processing centres](eval/risultati/risposte-ced.md), [commerce](eval/risultati/risposte-commercio.md),
+[domestic work](eval/risultati/risposte-domestico.md), [agencies](eval/risultati/risposte-somministrazione.md).
 
 ### What went wrong and how it was fixed
 
@@ -130,8 +140,12 @@ same for calculations: 8 to 9 of 13 before, 13 of 13 after.
 | On long articles the LLM saw one part and missed the exception further down | Search on the parts, answer from the whole article |
 | With calculations in code, the LLM once applied a halved notice period that the older agreement does not have: exact maths on an invented rule | The clause that allows the reduction must be quoted, and code checks that it is in the article |
 | "Ticket" never appears in the agreement, so BM25 matched only words like "days", and its vote pushed the right article out of the top five | BM25 now searches the words of both versions together and casts one vote instead of two |
+| A pay table that starts next year was quoted as current in three runs out of three, even though the prompt forbids it | The LLM reports the start date it read, and code compares it with the chosen date |
+| "The articles don't say", with a real quote attached, counted as an answer | The LLM must state whether the rule is in the text; if not, the answer is a refusal |
+| A correct amount was rejected because the table says "€ 1.649,30" and the LLM wrote "1.649,30 euro" | Code compares the number and ignores the currency |
+| With 260 articles instead of 16, five results sometimes missed the right one | The LLM now receives eight |
 
-For the last one I wrote the everyday-wording questions first: 13 to 15 of 16 before, 16 of 16 after. My first idea, giving BM25
+For the "ticket" one I wrote the everyday-wording questions first: 13 to 15 of 16 before, 16 of 16 after. My first idea, giving BM25
 only the rewritten question, helped on the invented agreement but hurt on the real one, which does say "ticket": the right article
 was in the top five 47 times out of 54 instead of 54. I chose the final version by comparing four options on all the question sets,
 so none of them is an independent check of this fix.
@@ -140,26 +154,33 @@ Two other things I tried did not survive. Asking the model to write out its reas
 question the provider's safety filter cut off 7 requests out of 12; with built-in reasoning it was 0 out of 24. And asking
 it to state the rule before saying yes or no made it worse, so I removed it.
 
-### On a real agreement
+### On real agreements
 
-The same system runs on the actual agreement for Italian data-processing companies (277 articles, some over 40,000 characters).
+Four real agreements are loaded so far. The [tracker](docs/traccia-ccnl.md) (in Italian) lists all 1,166 in force and how far each one is.
+Retrieval with the hybrid method, using the question as typed:
+
+| Agreement | recall@1 | recall@5 | recall@8 |
+| --- | --- | --- | --- |
+| Data-processing centres, 18 questions | 0.67 | 0.89 | 1.00 |
+| Commerce, 20 | 0.70 | 0.95 | 0.95 |
+| Domestic work, 15 | 0.53 | 0.87 | 0.93 |
+| Temporary work agencies, 15 | 0.87 | 1.00 | 1.00 |
+
+In the app the LLM also rewrites the question, and in that setting the right article was in the first eight every time.
+
+The first one was the actual agreement for Italian data-processing companies (277 articles, some over 40,000 characters).
 Its 2025 renewal lists only what changed, so [`converti_ced.py`](scripts/converti_ced.py) rebuilds the full text from two PDFs.
 The text is not in this repo: [docs/ccnl-reali.md](docs/ccnl-reali.md) (in Italian) explains how to get it.
-
-| Method, 18 questions | recall@1 | recall@3 | recall@5 |
-| --- | --- | --- | --- |
-| BM25 | 0.67 | 0.83 | 0.89 |
-| Vectors | **0.72** | **0.94** | **0.94** |
-| Hybrid | 0.67 | 0.83 | **0.94** |
-
-These figures use the question as typed, without the rewriting step. The last fix in the table above came from errors on
-this set, so its score is not an independent check.
 
 ```bash
 uv run python -m ccnl_assistant.evaluation ricerca                     # retrieval, no key needed
 uv run python -m ccnl_assistant.evaluation risposte                    # citations and refusals, calls the LLM
-uv run python -m ccnl_assistant.evaluation risposte --serie verifica   # or calcoli, parlato, ced
+uv run python -m ccnl_assistant.evaluation risposte --serie verifica   # or calcoli, parlato, ced...
 ```
+
+The evaluation (not the app) stores LLM answers on disk and reuses them, so a repeated run costs nothing. The key covers everything the LLM receives, article text
+included: if an agreement, the prompt or the model changes, the question is asked again. `--da-capo` ignores the stored answers, which is
+needed to see how much they vary.
 
 The script also counts questions refused by mistake: a system that always says "I don't know" would otherwise get full marks
 on refusals.
@@ -183,15 +204,16 @@ on refusals.
 
 ## Limitations
 
-- The sample corpus is tiny: 16 or 17 articles per version, so five results already cover almost a third of it. recall@1 says more than recall@5.
+- The sample corpus is tiny: 16 or 17 articles per version, so eight results cover half of it. There recall@1 says more than recall@8.
 - The question sets are small: one question moves a score by 4 to 6 points.
 - The questions and expected answers were written by the author of the system, not by independent users.
 - The check proves that the clause exists, not that it is the right one or that no exception applies.
 - Only four kinds of calculation run in code. For anything else the LLM still does the maths.
 - A question that mentions a year is still answered for the selected date.
-- Only one real agreement has been evaluated. A new one can be loaded, but its answers need their own questions to be trusted.
-- PDF conversion has been tried on two agreements only, and the points it flags need a human look.
-- Annexes of the real agreement are not loaded.
+- Four real agreements have been evaluated, with 15 to 20 answerable questions each. A new one can be loaded, but needs its own questions to be trusted.
+- Pay tables published separately are missing: it cannot tell the base pay for commerce or the 2026 minimum wage for domestic work.
+- PDF conversion has been tried on a handful of agreements, and the points it flags need a human look.
+- Annexes of the real agreements are not loaded.
 - Each question takes at least two LLM calls.
 
 ## Development
