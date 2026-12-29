@@ -71,6 +71,15 @@ def test_una_seconda_formulazione_aggiunge_risultati(conn, embedder):
     assert insieme[0].articolo == "43"
 
 
+def test_le_formulazioni_danno_a_bm25_un_voto_solo(conn, embedder):
+    # Della domanda originale il contratto conosce solo parole generiche, come "anche" e "giorni".
+    domande = [
+        "Il ticket mi spettava anche nei giorni in cui lavoravo da casa?",
+        "Il buono pasto spetta in lavoro agile?",
+    ]
+    assert cerca(conn, embedder, domande, date(2023, 6, 15), metodo="bm25")[0].articolo == "43"
+
+
 def test_nessun_contratto_in_vigore(conn, embedder):
     assert cerca(conn, embedder, ["ferie"], date(2030, 1, 1)) == []
 

@@ -114,18 +114,19 @@ def cerca(
 ) -> list[Chunk]:
     """I k articoli più pertinenti tra quelli validi nel giorno indicato.
 
-    `domande` contiene formulazioni diverse della stessa domanda: ognuna dà le sue classifiche, poi fuse insieme.
+    `domande` contiene formulazioni diverse della stessa domanda. BM25 ne unisce le parole e dà una classifica sola:
+    una formulazione senza parole del contratto trova articoli a caso, e con un voto suo peserebbe quanto le altre.
+    I vettori ne danno una per formulazione, perché il significato si coglie sulla frase intera.
 
     Il filtro sulla data viene prima della ricerca: gli articoli delle altre versioni non sono candidati.
     """
     in_vigore = {c.id: c for c in chunk_in_vigore(conn, giorno)}
     classifiche: list[list[str]] = []
-    bm25 = BM25([c.testo_da_indicizzare() for c in in_vigore.values()])
-    for domanda in domande:
-        if metodo != "vettori":
-            trovati = sorted((-p, id_) for id_, p in zip(in_vigore, bm25.punteggi(domanda), strict=True) if p > 0)
-            classifiche.append([id_ for _, id_ in trovati[:candidati]])
-        if metodo != "bm25":
-            classifiche.append(id_piu_simili(conn, embedder.domanda(domanda), giorno, candidati))
+    if metodo != "vettori":
+        punteggi = BM25([c.testo_da_indicizzare() for c in in_vigore.values()]).punteggi(" ".join(domande))
+        trovati = sorted((-p, id_) for id_, p in zip(in_vigore, punteggi, strict=True) if p > 0)
+        classifiche.append([id_ for _, id_ in trovati[:candidati]])
+    if metodo != "bm25":
+        classifiche += [id_piu_simili(conn, embedder.domanda(d), giorno, candidati) for d in domande]
     trovati = (in_vigore[id_] for id_ in reciprocal_rank_fusion(classifiche))
     return ricomponi(trovati, in_vigore.values())[:k]
