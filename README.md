@@ -85,10 +85,15 @@ reads the ones for commerce and domestic work without an LLM. **Each table has i
 candidate. For commerce, code checks that every wage equals the previous one plus the increase written in the agreement: 100 checks, no
 mismatch, and two totals misprinted in the official PDF.
 
-## Static demo
+## Online demo
 
-[`demo/`](demo) is a page with no server and no LLM: it shows 54 recorded answers on the invented agreement. A new question only finds
-similar questions and articles. `python scripts/demo.py` rebuilds its data from the stored answers and never calls the LLM.
+[`demo/`](demo) is a page for any PHP hosting. It shows 54 recorded answers on the invented agreement; with the LLM off, a new question
+only finds similar questions and articles. `python scripts/demo.py` rebuilds its data from the stored answers and never calls the LLM.
+
+Visitors can switch the LLM on if the server allows it: copy `demo/llm/configurazione.esempio.php` to `configurazione.php`, add a key and
+set `acceso` to `true`. The key stays on the server, and daily, monthly and per-visitor limits stop the spending. The whole agreement
+fits in one request, so this version has no search step. Citation checks and calculations are rewritten in PHP;
+[a test](tests/test_demo_php.py) compares them with the Python ones.
 
 ## Results
 

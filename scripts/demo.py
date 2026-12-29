@@ -1,6 +1,7 @@
 """Prepara i dati della demo statica: python scripts/demo.py
 
 La cartella demo/ gira senza server: mostra le risposte già date dall'assistente sul contratto inventato.
+Con l'LLM acceso (demo/llm/, in PHP) usa le stesse istruzioni e la stessa forma della risposta, esportate da qui.
 Qui non si chiama mai l'LLM: le risposte vengono dalla memoria della valutazione, e se ne manca una ci si ferma.
 """
 
@@ -9,14 +10,16 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
+import anthropic
 from pydantic import BaseModel
 
-from ccnl_assistant.assistant import Risposta, rispondi
+from ccnl_assistant.assistant import SISTEMA, Risposta, rispondi
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.config import Impostazioni
 from ccnl_assistant.db import connetti
 from ccnl_assistant.embeddings import EmbedderE5
 from ccnl_assistant.evaluation import DOMANDE, MEMORIA
+from ccnl_assistant.llm import RispostaLLM
 from ccnl_assistant.load import leggi_cartella
 from ccnl_assistant.memoria import LLMConMemoria
 from ccnl_assistant.metrics import Caso, leggi_casi
@@ -26,6 +29,7 @@ CONTRATTO = Path("data")  # solo quello inventato: i testi reali non si ripubbli
 CCNL = "servizi-digitali"
 SERIE = ["calcoli", "parlato", "verifica"]
 USCITA = Path("demo/dati.js")
+ISTRUZIONI = Path("demo/llm/istruzioni.json")
 
 # La stessa cosa chiesta in momenti diversi: la demo permette di passare dall'una all'altra
 CONFRONTI = [
@@ -61,12 +65,16 @@ class SoloMemoria:
         raise SystemExit("Una risposta non è in memoria: lancia prima la valutazione delle risposte.")
 
 
+def articoli_interi(chunk: Sequence[Chunk]) -> list[Chunk]:
+    """Gli articoli lunghi sono divisi in parti: qui tornano interi, una versione del contratto alla volta."""
+    versioni = [[c for c in chunk if c.valido_dal == dal] for dal in sorted({c.valido_dal for c in chunk})]
+    return [a for versione in versioni for a in ricomponi(versione, versione)]
+
+
 def componi(chunk: Sequence[Chunk], coppie: Sequence[tuple[Caso, Risposta]]) -> dict[str, object]:
     """Articoli, versioni e risposte in una forma sola, senza ripetere i testi degli articoli."""
     periodi = sorted({(c.valido_dal, c.valido_al) for c in chunk})
-    articoli = [
-        a for p in periodi for v in [[c for c in chunk if (c.valido_dal, c.valido_al) == p]] for a in ricomponi(v, v)
-    ]
+    articoli = articoli_interi(chunk)
     posizioni = {(c.domanda, str(c.data)): i for i, (c, _) in enumerate(coppie)}
     confronti = [[posizioni[voce] for voce in gruppo] for gruppo in CONFRONTI if all(v in posizioni for v in gruppo)]
     conosciuti = {a.id for a in articoli}
@@ -101,6 +109,25 @@ def componi(chunk: Sequence[Chunk], coppie: Sequence[tuple[Caso, Risposta]]) -> 
     }
 
 
+def istruzioni(modello: str, impegno: str, chunk: Sequence[Chunk]) -> dict[str, object]:
+    """Quello che serve a chiedi.php: scritto una volta sola in Python, così le due versioni non si allontanano."""
+    return {
+        "modello": modello,
+        "impegno": impegno,
+        "sistema": SISTEMA,
+        "schema": anthropic.transform_schema(RispostaLLM),
+        "articoli": {
+            c.id: {
+                "testo": c.testo,
+                "indice": c.testo_da_indicizzare(),
+                "dal": str(c.valido_dal),
+                "al": str(c.valido_al),
+            }
+            for c in articoli_interi(chunk)
+        },
+    }
+
+
 def main() -> None:
     i, embedder = Impostazioni(), EmbedderE5()
     modello = f"{i.llm_provider} {i.llm_base_url} {i.llm_modello} {i.llm_impegno}"
@@ -111,7 +138,10 @@ def main() -> None:
             for caso in leggi_casi(DOMANDE / f"domande-{serie}.jsonl"):
                 coppie.append((caso, rispondi(conn, embedder, llm, caso.domanda, CCNL, caso.data)))
     coppie.sort(key=lambda c: IN_EVIDENZA.index(c[0].domanda) if c[0].domanda in IN_EVIDENZA else len(IN_EVIDENZA))
-    dati = json.dumps(componi(leggi_cartella(CONTRATTO), coppie), ensure_ascii=False, indent=1)
+    chunk = leggi_cartella(CONTRATTO)
+    per_php = json.dumps(istruzioni(i.llm_modello, i.llm_impegno, chunk), ensure_ascii=False, indent=1)
+    ISTRUZIONI.write_text(per_php + "\n", encoding="utf-8", newline="\n")
+    dati = json.dumps(componi(chunk, coppie), ensure_ascii=False, indent=1)
     # Un file .js e non .json: così la pagina si apre anche con un doppio clic, senza server
     USCITA.write_text(f"window.DATI = {dati};\n", encoding="utf-8", newline="\n")
     print(f"{USCITA}: {len(coppie)} risposte, {USCITA.stat().st_size // 1024} KB")

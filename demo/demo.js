@@ -1,14 +1,17 @@
-// Demo statica: mostra le risposte registrate in dati.js (scripts/demo.py). Nessuna chiamata a server o LLM.
+// Mostra le risposte registrate in dati.js (scripts/demo.py). Solo con l'LLM acceso chiama il server: llm/chiedi.php.
 const { versioni, articoli, domande, confronti } = window.DATI;
 const $ = (id) => document.getElementById(id);
 const crea = (tag, testo = "", classe = "") => Object.assign(document.createElement(tag), { textContent: testo, className: classe });
 const leggibile = (iso) => new Date(iso + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
 const comprende = (v, giorno) => v.dal <= giorno && giorno <= v.al;
+const oggi = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-GG
 const PRIME = 7; // quante domande si vedono prima di "mostra tutte"
 
 let versione = versioni.at(-1);
 let aperta = null; // la domanda mostrata
 let estesa = false;
+let acceso = false; // l'LLM: lo accende chi visita, se il server lo permette
+let turno = 0; // cambia a ogni scelta: una risposta in ritardo non copre quella che si sta leggendo
 
 // Stesse regole di retrieval.py: minuscole, niente parole comuni, niente vocali finali
 const STOPWORD = new Set(("il lo la i gli le un una uno di a da in con su per tra fra e o che del dello della dei degli delle al allo alla ai agli alle dal dalla nel nella nei nelle sul sulla è sono ho ha hai mi ti si se non quanti quante quanto quanta come cosa qual quale quali quando chi").split(" "));
@@ -47,7 +50,7 @@ function mostraPeriodi() {
     b.type = "button";
     b.setAttribute("aria-pressed", v === versione);
     b.append(crea("strong", `Contratto ${v.dal.slice(0, 4)}\u2011${v.al.slice(0, 4)}`), crea("span", v === versioni.at(-1) ? "Dopo il rinnovo" : "Prima del rinnovo"));
-    b.onclick = () => { if (v !== versione) { estesa = false; apri(diVersione(v)[0]); } };
+    b.onclick = () => { if (v !== versione) { estesa = false; $("data").value = comprende(v, oggi) ? oggi : v.al; apri(diVersione(v)[0]); } };
     return b;
   }));
 }
@@ -116,6 +119,7 @@ function mostraFoglio(contenuto, scorri) {
 }
 
 function apri(d, scorri = false) {
+  turno++;
   aperta = d;
   versione = versioni.find((v) => comprende(v, d.data));
   mostraPeriodi();
@@ -140,6 +144,7 @@ function apri(d, scorri = false) {
 }
 
 function cerca(testo) {
+  turno++;
   const candidate = diVersione(versione);
   const uguale = candidate.find((d) => tokenizza(d.domanda).join(" ") === tokenizza(testo).join(" "));
   if (uguale) return apri(uguale, true);
@@ -159,10 +164,63 @@ function cerca(testo) {
   mostraFoglio(contenuto, true);
 }
 
+async function chiedi(domanda, giorno) {
+  const mio = ++turno;
+  aperta = null;
+  versione = versioni.find((v) => comprende(v, giorno)) ?? versione;
+  mostraPeriodi();
+  mostraDomande();
+  if (versioni.some((v) => comprende(v, giorno))) segnaGiorno(giorno);
+  else $("segno").hidden = true;
+  const chiesta = crea("p", domanda, "chiesta");
+  mostraFoglio([chiesta, crea("p", "Leggo il contratto…", "risposta")], true);
+  $("invia").disabled = true;
+  let contenuto;
+  try {
+    const r = await fetch("llm/chiedi.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ domanda, data: giorno }),
+    });
+    const dati = await r.json();
+    if (!r.ok) throw new Error(dati.errore);
+    const nota = `Generata adesso, sul contratto in vigore il ${leggibile(giorno)}.${dati.calcolata ? " Risultato calcolato dal programma con i numeri dell'articolo." : ""}`;
+    contenuto = [crea("p", dati.risposta, "risposta"), crea("p", nota, "nota")];
+    if (dati.fonti.length) contenuto.push(crea("h3", "Da dove viene"), ...dati.fonti.map((f) => mostraArticolo(f.id, f.passaggi)));
+  } catch (errore) {
+    const testo = errore instanceof TypeError || errore instanceof SyntaxError ? "Il server non risponde. Riprova tra poco." : errore.message;
+    contenuto = [crea("p", testo, "risposta")];
+  }
+  $("invia").disabled = false;
+  if (mio === turno) mostraFoglio([chiesta, ...contenuto], false);
+}
+
+function accendi(si) {
+  acceso = si;
+  $("llm").setAttribute("aria-checked", si);
+  $("stato").textContent = si ? "acceso" : "spento";
+  $("etichetta").textContent = si ? "Scrivi la tua domanda" : "Cerca o scrivi la tua";
+  $("invia").textContent = si ? "Chiedi" : "Cerca";
+  $("opzioni").hidden = !si;
+  $("data").disabled = !si;
+}
+
+// L'interruttore compare solo se il server ha una chiave, è acceso e non ha finito le domande
+async function controllaLLM() {
+  try {
+    const r = await fetch("llm/chiedi.php");
+    $("interruttore").hidden = (await r.json()).acceso !== true;
+  } catch {} // senza PHP restano le risposte registrate
+}
+
+$("llm").onclick = () => accendi(!acceso);
+$("data").value = oggi;
 $("tutte").onclick = () => { estesa = !estesa; mostraDomande(); };
 $("modulo").onsubmit = (e) => {
   e.preventDefault();
   const testo = $("testo").value.trim();
-  if (testo) cerca(testo);
+  if (testo.length >= 3) acceso ? chiedi(testo, $("data").value) : cerca(testo);
 };
 apri(diVersione(versione)[0]);
+accendi(false);
+controllaLLM();

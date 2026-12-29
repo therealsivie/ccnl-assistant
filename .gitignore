@@ -20,3 +20,7 @@ data/reali/
 .idea/
 .claude/
 .DS_Store
+
+# Demo online: chiave e contatore restano sul server
+demo/llm/configurazione.php
+demo/llm/contatore.php

@@ -12,7 +12,7 @@
 <body>
 <header>
   <a href="/it/">Leonardo Sivieri</a>
-  <span class="tenue">Demo con risposte registrate</span>
+  <span class="tenue">Demo su un contratto inventato</span>
 </header>
 
 <main>
@@ -27,9 +27,17 @@
   <div class="piano">
     <section class="scelta" aria-labelledby="titolo-domande">
       <h2 id="titolo-domande">Domande</h2>
+      <div class="interruttore" id="interruttore" hidden>
+        <button type="button" role="switch" aria-checked="false" id="llm"><span class="leva"></span>LLM <span id="stato">spento</span></button>
+      </div>
       <form id="modulo">
-        <label for="testo">Cerca o scrivi la tua</label>
-        <div class="campo"><input id="testo" type="text" maxlength="200" autocomplete="off"><button>Cerca</button></div>
+        <label for="testo" id="etichetta">Cerca o scrivi la tua</label>
+        <div class="campo"><input id="testo" type="text" minlength="3" maxlength="200" autocomplete="off"><button id="invia">Cerca</button></div>
+        <div id="opzioni" hidden>
+          <label for="data">Contratto in vigore il</label>
+          <input id="data" type="date" required>
+          <p class="nota">La domanda viene inviata ad Anthropic, che genera la risposta. Non scrivere dati personali.</p>
+        </div>
       </form>
       <ul id="domande"></ul>
       <button type="button" id="tutte" class="link"></button>
@@ -40,7 +48,7 @@
   <section class="note">
     <h2>Che cosa stai vedendo</h2>
     <div>
-      <p>Il contratto è inventato, scritto con la struttura di quelli veri. Le risposte sono quelle date dall'assistente durante i test, con ricerca, LLM e controlli in funzione. In questa pagina l'LLM è spento: una domanda nuova trova gli articoli più vicini, ma non genera una risposta.</p>
+      <p>Il contratto è inventato, scritto con la struttura di quelli veri. Le domande in elenco hanno risposte registrate: quelle date dall'assistente durante i test. Con l'LLM spento, una domanda nuova trova gli articoli più vicini, ma non genera una risposta.</p>
       <p>Prima di mostrare una risposta, il programma verifica che la frase citata esista davvero nell'articolo. Giorni, ferie maturate e preavvisi li calcola il codice, non l'LLM.</p>
       <p class="tenue">Non è consulenza legale.</p>
     </div>
