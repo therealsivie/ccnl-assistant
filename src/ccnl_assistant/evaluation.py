@@ -1,8 +1,9 @@
-"""Valutazione: python -m ccnl_assistant.evaluation [ricerca|risposte] [--serie verifica|calcoli|ced]
+"""Valutazione: python -m ccnl_assistant.evaluation [ricerca|risposte] [--serie verifica|calcoli|parlato|ced]
 
 "ricerca" misura il retriever e non usa l'LLM. "risposte" misura il sistema intero e richiede una chiave.
 Serie "verifica": domande scritte dopo aver visto gli errori sulle prime e prima di correggerli.
 Serie "calcoli": giorni, ratei, preavvisi e decorrenze.
+Serie "parlato": parole di tutti i giorni, scritte prima di correggere la fusione delle ricerche.
 Serie "ced": domande su un CCNL reale, che va prima scaricato (docs/ccnl-reali.md).
 I risultati finiscono in eval/risultati/, con le singole risposte da rileggere a mano.
 """
@@ -104,7 +105,9 @@ def articolo(id_: str) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Valuta la ricerca o le risposte dell'assistente")
     parser.add_argument("cosa", choices=["ricerca", "risposte"])
-    parser.add_argument("--serie", choices=["verifica", "calcoli", "ced"], help="senza, usa le 30 domande principali")
+    parser.add_argument(
+        "--serie", choices=["verifica", "calcoli", "parlato", "ced"], help="senza, usa le 30 domande principali"
+    )
     argomenti = parser.parse_args()
     cosa, suffisso = argomenti.cosa, f"-{argomenti.serie}" if argomenti.serie else ""
 
