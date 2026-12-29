@@ -299,14 +299,16 @@ def test_un_contratto_lungo_si_cerca_prima_di_chiedere(sito, tmp_path):
     (tmp_path / "contratti/lungo.php").write_text(prepara_testo(lungo()), encoding="utf-8", newline="\n")
     sito.configura(massimo_per_persona=1)
     pasto = PASTO.replace("servizi-digitali", "lungo")
-    riscritta = {"domanda_completa": "x", "riscritta": "buono pasto lavoro agile"}
+    riscritta = {"riscritta": "xyz", "articoli": ["43", "inventato"]}
     ProviderFinto.risposte = [(200, riscritta), (200, esito(pasto, TESTI[PASTO]))]
-    corpo = {"contratto": "lungo", "domanda": "Il ticket spetta da casa?", "data": "2026-06-15"}
+    corpo = {"contratto": "lungo", "domanda": "Clausola generica?", "data": "2026-06-15"}
     dati = sito.invia(corpo).json()
     assert dati["fonti"][0]["id"] == pasto
     assert dati["fonti"][0]["articolo"] == {"nome": "Art. 43", "rubrica": "Buoni pasto", "testo": TESTI[PASTO]}
-    messaggio = ProviderFinto.ricevute[1]["messages"][0]["content"]
-    assert pasto in messaggio and messaggio.count("<articolo id=") <= 12
+    indice, messaggio = (r["messages"][0]["content"] for r in ProviderFinto.ricevute)
+    assert "43 — Buoni pasto" in indice and "Clausola generica sugli" not in indice
+    # Nessuna parola in comune con la domanda: l'articolo arriva solo perché scelto dall'indice
+    assert messaggio.startswith(f'<articolo id="{pasto}">') and messaggio.count("<articolo id=") == 12
     assert sito.invia(corpo).status_code == 503  # le due chiamate contano come una domanda sola
     assert sito.testo("contratti/lungo.php") == ""  # il testo intero non si scarica
     for sconosciuto in ("altro", "../configurazione", "contratti/lungo"):

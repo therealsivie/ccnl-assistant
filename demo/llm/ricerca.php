@@ -46,15 +46,25 @@ function classifica(string $ricerca, array $articoli): array
     return $id;
 }
 
-/** Si cerca sulle parti, ma l'LLM riceve l'articolo intero: l'eccezione a una regola sta spesso più sotto. */
-function cerca(string $ricerca, array $articoli, int $quanti): array
+/**
+ * Si cerca sulle parti, ma l'LLM riceve l'articolo intero: l'eccezione a una regola sta spesso più sotto.
+ * $scelti sono i numeri degli articoli già individuati dall'indice: vengono prima di quelli trovati per parole.
+ */
+function cerca(string $ricerca, array $articoli, int $quanti, array $scelti = []): array
 {
     $parti = [];
     foreach ($articoli as $a) {
         $parti[$a->articolo][$a->parte] = $a;
     }
     $trovati = [];
-    foreach (array_slice(classifica($ricerca, $articoli), 0, CANDIDATI) as $id) {
+    $classifica = classifica($ricerca, $articoli);
+    $primi = [];
+    foreach ($scelti as $numero) {
+        $sue = array_map(fn($a) => $a->id, $parti[$numero] ?? []); // un numero inventato non trova niente
+        // Se l'articolo è lunghissimo bastano le sue due parti più vicine alla domanda
+        array_push($primi, ...array_slice(array_unique(array_merge(array_intersect($classifica, $sue), $sue)), 0, 2));
+    }
+    foreach (array_merge($primi, array_slice($classifica, 0, CANDIDATI)) as $id) {
         $a = $articoli[$id];
         $sorelle = $parti[$a->articolo];
         ksort($sorelle);

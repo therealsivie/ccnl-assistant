@@ -97,10 +97,9 @@ Visitors can switch the LLM on by pasting their own Anthropic key: it is sent wi
 instead, copy `demo/llm/configurazione.esempio.php` to `configurazione.php` and add a key: it stays on the server, with daily, monthly and
 per-visitor limits.
 
-The invented agreement fits in one request. The real ones do not, and the embedding model cannot run on PHP hosting: there the LLM rewrites
-the question, BM25 searches with both versions and the 12 best articles are passed on. On the 59 questions with an answer about retail,
-domestic work and temporary agencies, those 12 always include the expected article; end-to-end answers through this path have not been
-measured yet. Search, citation checks and calculations are rewritten in PHP; [a test](tests/test_demo_php.py) compares them with the Python ones.
+The invented agreement fits in one request. The real ones do not, and the embedding model cannot run on PHP hosting: there the LLM first
+rewrites the question and picks articles from the index by meaning, BM25 adds others, and up to 12 are passed on. BM25 alone missed pay tables
+that the agreement calls by another name. End-to-end answers through this path have not been measured yet. Search, citation checks and calculations are rewritten in PHP; [a test](tests/test_demo_php.py) compares them with the Python ones.
 
 ## Results
 

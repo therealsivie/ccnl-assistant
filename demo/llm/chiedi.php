@@ -152,13 +152,21 @@ function in_vigore(object $istruzioni, string $contratto, string $giorno): array
     return array_filter($articoli, fn($a) => $a->dal <= $giorno && $giorno <= $a->al);
 }
 
-/** Chi chiede dice "paga", il contratto dice "retribuzione": l'LLM traduce la domanda e si cerca con entrambe. */
+/**
+ * Chi chiede dice "minimo tabellare", il contratto può dire "paga base conglobata": le sole parole non bastano.
+ * L'LLM traduce la domanda e sceglie gli articoli anche dall'indice, per significato.
+ */
 function trova(array $c, object $istruzioni, string $domanda, array $articoli): array
 {
-    $messaggio = "<domanda>\n$domanda\n</domanda>";
+    $indice = [];
+    foreach ($articoli as $a) {
+        $indice[$a->articolo] = "{$a->articolo} — {$a->rubrica}";
+    }
+    $messaggio = "<indice>\n" . implode("\n", $indice) . "\n</indice>\n\n<domanda>\n$domanda\n</domanda>";
     $esito = interroga($c, $istruzioni, $istruzioni->sistema_ricerca, $istruzioni->schema_ricerca, $messaggio);
     $riscritta = is_string($esito->riscritta ?? null) ? $esito->riscritta : ''; // se manca si cerca con la sola domanda
-    return cerca("$domanda $riscritta", $articoli, QUANTI);
+    $scelti = is_array($esito->articoli ?? null) ? array_filter($esito->articoli, 'is_string') : [];
+    return cerca("$domanda $riscritta", $articoli, QUANTI, array_slice($scelti, 0, 6));
 }
 
 function rispondi(array $c, string $contratto, string $domanda, string $giorno): array
