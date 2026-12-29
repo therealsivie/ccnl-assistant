@@ -216,7 +216,10 @@ function rispondi(array $c, string $contratto, string $domanda, string $oggi): a
     foreach ($articoli as $id => $a) {
         $testi .= "<articolo id=\"$id\">\n{$a->indice}\n</articolo>\n\n";
     }
-    $messaggio = "{$testi}Giorno a cui si riferisce la domanda: $giorno\n<domanda>\n$domanda\n</domanda>";
+    // Senza questa nota "prima del rinnovo" diventa un "non lo so": gli articoli non dicono di essere quelli di prima
+    $nota = $giorno === $oggi ? '' : "\nIl giorno è già stato ricavato dalla domanda e gli articoli sono quelli in vigore allora: "
+        . 'se la domanda indica un periodo o parla del rinnovo, è a loro che si riferisce.';
+    $messaggio = "{$testi}Giorno a cui si riferisce la domanda: $giorno$nota\n<domanda>\n$domanda\n</domanda>";
     for ($i = 0; $i < TENTATIVI; $i++) {
         $paga(0);
         $esito = interroga($c, $istruzioni, $istruzioni->sistema, $istruzioni->schema, $messaggio);

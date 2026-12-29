@@ -340,6 +340,7 @@ def test_il_giorno_viene_dalla_domanda(sito, giorno, usato, versione):
     assert len(risposte) == (1 if versione else 0)
     for testo in risposte:  # mai articoli di due versioni insieme
         assert f"Giorno a cui si riferisce la domanda: {usato}" in testo
+        assert ("già stato ricavato" in testo) == (usato != "2026-06-15")
         assert set(re.findall(r'id="[^"@]+@([\d-]+)', testo)) == {versione}
 
 
