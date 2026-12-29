@@ -1,0 +1,34 @@
+# Risposte della demo (2026-12-29)
+
+| Misura | Risultato |
+| --- | --- |
+| articolo atteso citato | 18 su 18 |
+| citato solo l'articolo atteso | 17 su 18 |
+| risposta corretta | 18 su 18 |
+| rifiuti corretti | 4 su 4 |
+| rifiuti sbagliati | 0 su 18 |
+
+| Domanda | Data | Attesa | Ottenuta | Citati |
+| --- | --- | --- | --- | --- |
+| Quanto vale il ticket restaurant? | 2026-12-28 | 8 euro al giorno, nelle aziende con più di 10 dipendenti senza mensa. | Il ticket restaurant, come indennità sostitutiva del servizio mensa, è pari a 8,00 euro giornalieri per le aziende con più di 10 dipendenti che non hanno attivato il servizio mensa. | art-179@2025 |
+| Quanto valeva il ticket restaurant? | 2025-06-15 | 6 euro al giorno: il vecchio contratto è rimasto valido fino al nuovo. | Il ticket restaurant, come indennità sostitutiva del servizio mensa, era pari a 6,00 euro giornalieri. | art-179@2022 |
+| Qual è la paga base di un quarto livello? | 2026-12-28 | 1.774,51 euro lordi, importo in vigore dal 1 giugno 2026. | Paga base del quarto livello (IV): 1.774,51 euro, importo in vigore dal 1 giugno 2026. | art-172@2025 |
+| Qual era la paga base di un terzo livello? | 2024-06-15 | 1.794,68 euro lordi, importo in vigore dal 1 ottobre 2023. | Paga base lorda contrattuale del III livello: 1.794,68 euro, importo in vigore dal 1 ottobre 2023. | art-172@2022 |
+| Quanto prende di base un quinto livello? | 2025-10-15 | 1.649,30 euro lordi, importo in vigore dal 1 settembre 2025. | Al 15 ottobre 2025 la paga base lorda del quinto livello è di 1.649,30 euro, fino al 01/06/2026, quando sale a 1.689,53 euro. | art-172@2025 |
+| Quanti giorni di vacanza ho all'anno? | 2026-12-28 | 26 giorni lavorativi, contando la settimana di sei giorni. | Il personale ha diritto a 26 giorni lavorativi di ferie annuali, con la settimana computata su sei giorni dal lunedì al sabato; le domeniche e le festività cadenti nel periodo vengono escluse e il periodo di ferie è prolungato di conseguenza. | art-130@2025 |
+| Mi sposo: quanti giorni posso stare a casa? | 2026-12-28 | 15 giorni di calendario. | Al lavoratore che non sia in periodo di prova spettano quindici giorni di calendario di congedo straordinario per matrimonio, con decorrenza compatibilmente con le esigenze dell'azienda dal terzo giorno antecedente alla celebrazione. | art-121@2025 |
+| Quante ore di permesso retribuito ci sono in un anno, in totale? | 2026-12-28 | 88 ore: 32 per le festività abolite e 56 di riduzione dell'orario. | Dipende dalla dimensione dell'azienda: nelle aziende fino a 15 dipendenti i permessi complessivi sono 88 ore annue, nelle aziende oltre 15 dipendenti sono 104 ore annue. | art-119@2025 |
+| Sono un quarto livello da tre anni e voglio licenziarmi: quanto preavviso devo dare? | 2026-12-28 | 30 giorni di calendario. | Con tre anni di servizio compiuti e un quarto livello, il preavviso per le dimissioni è di 30 giorni di calendario, da calcolare a partire dal primo o dal sedicesimo giorno di ciascun mese. | art-193@2025 |
+| Un secondo livello con sei anni di anzianità viene licenziato: quanto preavviso gli spetta? | 2026-12-28 | 60 giorni di calendario. | Un secondo livello con sei anni di servizio compiuti, in caso di licenziamento, ha diritto a 60 giorni di calendario di preavviso, decorrenti dal primo o dal sedicesimo giorno di ciascun mese. | art-188@2025 |
+| Di quanto è maggiorato lo straordinario fatto di notte? | 2026-12-28 | Del 50%. | Lo straordinario prestato di notte, cioè dalle ore 24.00 alle 6.00 e salvo i turni regolari di servizio, è maggiorato del 50% sulla quota oraria della normale retribuzione di cui all'art. 171. | art-104@2025 |
+| Quanto dura la prova per un quarto livello? | 2026-12-28 | 45 giorni di lavoro effettivo. | Per un quarto livello il periodo di prova dura 45 giorni di lavoro effettivo, come indicato per il terzo e quarto livello (la disciplina dell'apprendista è separata). | art-14@2025 |
+| Studio all'università: quante ore pagate posso chiedere? | 2026-12-28 | Al massimo 150 ore in tre anni. | Per i corsi universitari, nei Centri Elaborazione Dati, puoi chiedere permessi retribuiti fino a 150 ore pro capite in un triennio, nei limiti del monte ore globale dell'unità produttiva. Se devi sostenere esami, hai inoltre altri cinque giorni retribuiti, pari a 40 ore lavorative all'anno, per la preparazione. | art-123@2025, art-120@2025 |
+| Per quanto tempo di malattia mi tengono il posto? | 2026-12-28 | 180 giorni in un anno solare. | Il periodo massimo di comporto è di 180 giorni in un anno solare, sommando malattia e infortunio; trascorso tale periodo, se la malattia perdura, il datore di lavoro può procedere al licenziamento. | art-144@2025 |
+| I primi tre giorni di malattia sono pagati? | 2026-12-28 | Sì, al 100%. | Sì: il datore di lavoro integra l'indennità INPS fino al 100% della retribuzione giornaliera netta per i primi tre giorni di malattia (periodo di carenza). Nel corso di ciascun anno di calendario però questa integrazione spetta al 100% solo per i primi tre eventi di malattia, al 50% per il quarto e il quinto, e cessa dal sesto. | art-145@2025 |
+| Mi hanno assunto nel 2020: maturo gli scatti di anzianità? | 2026-12-28 | No: sono aboliti dal 2019 e restano solo per chi era in forza al 31 dicembre 2018. | No: gli scatti di anzianità sono stati abrogati dal 1° gennaio 2019 e continuano ad applicarsi solo al personale in forza al 31-12-2018, quindi non li maturi essendo stato assunto nel 2020. | art-166@2025 |
+| Quando mi arriva la quattordicesima? | 2026-12-28 | Il 1 luglio. | La quattordicesima mensilità è corrisposta il 1° luglio di ogni anno, pari a una mensilità della retribuzione di fatto in atto al 30 giugno precedente, esclusi gli assegni familiari. | art-176@2025 |
+| Quanto pago al mese di tasca mia per il fondo EASI? | 2026-12-28 | 2,50 euro al mese. | Il lavoratore paga 2,50 euro al mese per il Fondo EASI, a partire dal 1° ottobre 2025: il contributo annuale di euro 234,00 è suddiviso in 12 rate mensili, di cui 17,00 a carico del datore di lavoro. | art-268@2025 |
+| Quanti giorni ho per la nascita di un nipote? | 2026-12-28 | Non lo so: il contratto non ne parla. | Non lo so: non trovo la risposta negli articoli in vigore alla data indicata. | nessuno |
+| Quanto vale il premio fedeltà dopo 25 anni? | 2026-12-28 | Non lo so: il contratto non ne parla. | Non lo so: non trovo la risposta negli articoli in vigore alla data indicata. | nessuno |
+| Che paga base avrà un quarto livello? | 2029-01-15 | Non lo so: a quella data non c'è un contratto in vigore. | Non lo so: non trovo la risposta negli articoli in vigore alla data indicata. | nessuno |
+| Il ticket restaurant mi spettava in smart working? | 2024-06-15 | Non lo so: il testo del 2022 non lo dice, lo aggiunge il rinnovo 2025. | Non lo so: non trovo la risposta negli articoli in vigore alla data indicata. | nessuno |
