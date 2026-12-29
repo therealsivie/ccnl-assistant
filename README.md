@@ -10,7 +10,7 @@ articles cited.
 ![A chat about notice periods: each answer quotes the clauses it relies on](docs/demo.png)
 
 It has been measured on four real agreements: data-processing centres, commerce, domestic work and temporary work agencies
-([results](#results)). There is also a [chat demo](#online-demo) that runs on plain PHP hosting.
+([results](#results)). **[Try the chat demo](https://www.leonardosivieri.it/ccnl/)** (in Italian): recorded answers need no key. [How it differs from the app](#online-demo).
 
 > The agreements in [`data/`](data) are **invented**; the texts of the real ones are not in this repository. This is a portfolio
 > project, **not legal advice**.
@@ -295,7 +295,8 @@ Updated by hand: new ideas go at the bottom of the right group.
 
 **Release**
 
-- [ ] Publish the demo and check that the hosting lets PHP call the LLM provider.
+- [x] Publish the demo and check that the hosting lets PHP call the LLM provider.
+- [ ] Add the project to the portfolio pages, in Italian and English.
 
 **Later**
 
