@@ -41,6 +41,7 @@ flowchart LR
 
 | Module | Role |
 | --- | --- |
+| [`pdf.py`](src/ccnl_assistant/pdf.py), [`ingestion.py`](src/ccnl_assistant/ingestion.py) | From a PDF to clean articles, renewals included |
 | [`chunking.py`](src/ccnl_assistant/chunking.py) | Splits an agreement into articles |
 | [`retrieval.py`](src/ccnl_assistant/retrieval.py) | BM25 written from scratch, vector search, reciprocal rank fusion |
 | [`assistant.py`](src/ccnl_assistant/assistant.py) | Prompt, chat memory and citation check |
@@ -52,8 +53,22 @@ Code comments and domain names are in Italian, like the agreements.
 
 ### Add an agreement
 
-Save each version as `<name>-<year>-<year>.md`, with one heading per article ([format](docs/ccnl-reali.md#un-altro-contratto), in
-Italian), and restart. Several agreements can live in the same folder: the page then shows a menu to choose one. Loading stops with
+```bash
+uv run python -m ccnl_assistant.ingestion agreement.pdf --nome commercio
+uv run python -m ccnl_assistant.ingestion renewal.pdf --nome commercio --rinnova data/reali/commercio-2022-2024.md
+```
+
+This turns a PDF into the Markdown file the app loads. A renewal that lists only what changed is merged into the previous text.
+**The LLM only says on which line each article starts; code copies the text from the PDF**, so the LLM cannot alter a figure. Bordered
+tables are read from their drawn lines. Tables without borders are rebuilt by the LLM and discarded if a single word differs from the
+original. Anything doubtful goes to a `.controlli.txt` file with the page to check.
+
+On the two PDFs of the real agreement (262 pages) it found every article of the earlier hand-written converter, plus one that converter
+had silently merged into its neighbour, and put back a table it had attached to the wrong article. **That is one agreement, and the
+tool was tuned on it**: other layouts still have to be tried. Scans need OCR first, and an agreement whose article numbers restart in each
+section is not supported.
+
+Restart to load the new file. Several agreements can live in the same folder: the page then shows a menu to choose one. Loading stops with
 the file name and the reason if an article would be lost, or if two versions of an agreement overlap.
 
 ## Results
@@ -166,7 +181,7 @@ on refusals.
 - Only four kinds of calculation run in code. For anything else the LLM still does the maths.
 - A question that mentions a year is still answered for the selected date.
 - Only one real agreement has been evaluated. A new one can be loaded, but its answers need their own questions to be trusted.
-- PDFs are not converted automatically: each agreement must first be put in the expected Markdown form.
+- PDF conversion has been tried on one agreement only, and the points it flags need a human look.
 - Annexes of the real agreement are not loaded.
 - Each question takes at least two LLM calls.
 

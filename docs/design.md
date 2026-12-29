@@ -23,6 +23,8 @@ deve essere spiegabile e misurata.
 | Tema | Scelta | Alternativa scartata |
 | --- | --- | --- |
 | Chunking | Un chunk per articolo, diviso in parti se è lungo | Lunghezza fissa: spezza elenchi e tabelle, e la citazione diventa ambigua |
+| PDF | L'LLM indica le righe, il codice copia il testo | Farlo riscrivere all'LLM: un numero cambiato non si noterebbe |
+| Lettura del PDF | `pdfplumber`, secondo la posizione sulla pagina | `pypdf`: segue l'ordine interno del file e spostava le tabelle |
 | BM25 | Scritto a mano in Python | Ricerca testuale di PostgreSQL: comoda, ma non è BM25 |
 | Vettori | PostgreSQL con pgvector | Database vettoriale dedicato: un servizio in più, inutile a questa scala |
 | Embedding | `multilingual-e5-small` in locale | MiniLM multilingue: tronca a 128 token. API: richiede una chiave |

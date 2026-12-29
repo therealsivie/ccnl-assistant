@@ -32,9 +32,20 @@ Gli allegati non sono inclusi.
    sezione del settore privato o pubblico e cerca il contratto. Se riusi i testi, il CNEL chiede di citare la fonte.
 2. Scarica sia il testo in vigore sia quello precedente. Spesso un rinnovo contiene solo le modifiche: per avere
    una versione completa serve il testo coordinato.
-3. Ricava il testo dal documento. Per un PDF puoi usare `pdftotext -layout contratto.pdf contratto.txt`. Se il PDF
-   è una scansione serve prima un OCR.
-4. Salva ogni versione in `data/reali/<nome>-<anno>-<anno>.md`, per esempio `commercio-2024-2027.md`, con questa forma:
+3. Converti i PDF, dal più vecchio. Serve la chiave LLM in `.env`:
+
+   ```bash
+   uv run python -m ccnl_assistant.ingestion vecchio.pdf --nome commercio
+   uv run python -m ccnl_assistant.ingestion rinnovo.pdf --nome commercio --rinnova data/reali/commercio-2022-2024.md
+   ```
+
+   - `--rinnova` serve se il nuovo PDF riporta solo le modifiche. Se ha il testo completo, non usarlo.
+   - `--prolunga` tiene in vigore il vecchio contratto fino al giorno prima del nuovo, se tra i due c'è un buco.
+   - `--dal` e `--al` indicano le date a mano, se il PDF non è chiaro.
+
+   Poi apri il file `.controlli.txt` accanto al `.md`: elenca i punti da guardare, con la pagina. Le più importanti sono le
+   tabelle ricostruite e gli articoli mancanti. Se il PDF è una scansione serve prima un OCR.
+4. Il risultato è `data/reali/<nome>-<anno>-<anno>.md`. Se vuoi correggerlo o scriverlo a mano, la forma è questa:
 
    ```markdown
    # Titolo del contratto
@@ -48,7 +59,7 @@ Gli allegati non sono inclusi.
    Testo dell'articolo...
    ```
 
-   I separatori sono trattini lunghi (`—`). Togli intestazioni, numeri di pagina e indice, e controlla a mano le tabelle.
+   I separatori sono trattini lunghi (`—`).
 5. In `.env` imposta `CARTELLA_DATI=data/reali` e riavvia. Se un file non ha la forma giusta, il caricamento si ferma e
    dice quale file correggere: un articolo saltato in silenzio diventerebbe un "non lo so" sbagliato.
 6. Scrivi una serie di domande in `eval/domande-<nome>.jsonl`, con risposta e articolo attesi: solo così sai quanto
@@ -59,4 +70,6 @@ Gli allegati non sono inclusi.
 - `CARTELLA_DATI` indica una cartella sola, senza le sottocartelle: metti lì tutti i contratti che vuoi usare. Se sono più
   di uno, nella pagina compare un menu per scegliere.
 - Un contratto scaduto ma ancora applicato in attesa del rinnovo va indicato a mano, allungando la data finale.
+- Se in un contratto la numerazione degli articoli ricomincia in ogni sezione, la conversione ne tiene solo una parte.
+- Le modifiche parziali ("al comma 2 le parole X sono sostituite da Y") vengono riportate sotto il vecchio testo, non applicate.
 - I risultati della valutazione valgono per il contratto inventato. Per uno reale servono domande nuove.
