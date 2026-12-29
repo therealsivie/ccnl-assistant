@@ -2,11 +2,11 @@
 
 25 domande con risposta. Embedding: `intfloat/multilingual-e5-small`.
 
-| Metodo | recall@1 | recall@3 | recall@5 |
-| --- | --- | --- | --- |
-| bm25 | 0.76 | 0.88 | 0.96 |
-| vettori | 0.88 | 0.96 | 0.96 |
-| ibrido | 0.80 | 0.92 | 0.96 |
+| Metodo | recall@1 | recall@3 | recall@5 | recall@8 |
+| --- | --- | --- | --- | --- |
+| bm25 | 0.76 | 0.88 | 0.96 | 1.00 |
+| vettori | 0.88 | 0.96 | 0.96 | 0.96 |
+| ibrido | 0.80 | 0.92 | 0.96 | 1.00 |
 
 ## Articolo atteso non al primo posto
 
