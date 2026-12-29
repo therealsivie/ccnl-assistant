@@ -107,26 +107,27 @@ def cerca(
     conn: psycopg.Connection,
     embedder: Embedder,
     domande: Sequence[str],
+    ccnl: str,
     giorno: date,
     k: int = 5,
     metodo: Metodo = "ibrido",
     candidati: int = 20,
 ) -> list[Chunk]:
-    """I k articoli più pertinenti tra quelli validi nel giorno indicato.
+    """I k articoli più pertinenti tra quelli del contratto validi nel giorno indicato.
 
     `domande` contiene formulazioni diverse della stessa domanda. BM25 ne unisce le parole e dà una classifica sola:
     una formulazione senza parole del contratto trova articoli a caso, e con un voto suo peserebbe quanto le altre.
     I vettori ne danno una per formulazione, perché il significato si coglie sulla frase intera.
 
-    Il filtro sulla data viene prima della ricerca: gli articoli delle altre versioni non sono candidati.
+    Il filtro su contratto e data viene prima della ricerca: gli altri contratti e le altre versioni non sono candidati.
     """
-    in_vigore = {c.id: c for c in chunk_in_vigore(conn, giorno)}
+    in_vigore = {c.id: c for c in chunk_in_vigore(conn, ccnl, giorno)}
     classifiche: list[list[str]] = []
     if metodo != "vettori":
         punteggi = BM25([c.testo_da_indicizzare() for c in in_vigore.values()]).punteggi(" ".join(domande))
         trovati = sorted((-p, id_) for id_, p in zip(in_vigore, punteggi, strict=True) if p > 0)
         classifiche.append([id_ for _, id_ in trovati[:candidati]])
     if metodo != "bm25":
-        classifiche += [id_piu_simili(conn, embedder.domanda(d), giorno, candidati) for d in domande]
+        classifiche += [id_piu_simili(conn, embedder.domanda(d), ccnl, giorno, candidati) for d in domande]
     trovati = (in_vigore[id_] for id_ in reciprocal_rank_fusion(classifiche))
     return ricomponi(trovati, in_vigore.values())[:k]

@@ -15,7 +15,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--banco); color: var(--inchiostro); font: 1rem/1.5 var(--ui); }
   .colonna { width: 100%; max-width: 46rem; margin: 0 auto; padding-inline: 1.25rem; }
-  textarea, input, button { font: inherit; color: inherit; }
+  textarea, input, select, button { font: inherit; color: inherit; }
   button { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; }
 
@@ -23,6 +23,11 @@
   .testata { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
   h1 { font-size: 1.35rem; line-height: 1.2; margin: 0; }
   .nuova { background: none; border: 0; padding: .25rem 0; text-decoration: underline; text-underline-offset: .2em; }
+
+  /* Si vede solo se i contratti caricati sono più di uno */
+  .contratto { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+  .contratto[hidden] { display: none; }
+  .contratto select { flex: 1; min-width: 0; background: var(--carta); border: 2px solid var(--inchiostro); border-radius: 4px; padding: .35rem .5rem; }
 
   /* La linea del tempo: quale versione del contratto risponde */
   .tempo { display: flex; gap: .75rem 1rem; align-items: center; flex-wrap: wrap; border: 0; margin: 0; padding: 0; }
@@ -78,6 +83,7 @@
       <h1>Assistente CCNL</h1>
       <button type="button" class="nuova" id="nuova" hidden>Nuova chat</button>
     </div>
+    <div class="contratto" id="riga-ccnl" hidden><label for="ccnl">Contratto</label><select id="ccnl"></select></div>
     <fieldset class="tempo">
       <legend class="nascosto">Quale versione del contratto</legend>
       <div class="linea" id="linea"></div>
@@ -108,16 +114,26 @@ const comprende = (v, giorno) => v.valido_dal <= giorno && giorno <= v.valido_al
 const ESEMPI = ["Quanto vale il buono pasto?", "Che preavviso serve se mi dimetto?", "Quanti giorni di ferie ho?"];
 
 let precedenti = []; // la conversazione vive solo in questa pagina
+let versioni = []; // di tutti i contratti caricati
 let turno = 0; // cambia con "Nuova chat": una risposta in ritardo non finisce nella chat sbagliata
 
 function aggiornaLinea() {
   for (const b of $("linea").children) b.setAttribute("aria-pressed", comprende(b.versione, $("data").value));
 }
 
-async function mostraVersioni() {
+async function caricaContratti() {
   const risposta = await fetch("/api/versioni");
   if (!risposta.ok) return;
-  for (const versione of await risposta.json()) {
+  versioni = await risposta.json();
+  const nomi = new Map(versioni.map((v) => [v.ccnl, v.nome])); // vale il nome della versione più recente
+  $("ccnl").replaceChildren(...[...nomi].map(([ccnl, nome]) => Object.assign(crea("option", nome), { value: ccnl })));
+  $("riga-ccnl").hidden = nomi.size < 2;
+  mostraVersioni();
+}
+
+function mostraVersioni() {
+  $("linea").replaceChildren();
+  for (const versione of versioni.filter((v) => v.ccnl === $("ccnl").value)) {
     const attuale = comprende(versione, oggi);
     const b = crea("button");
     b.type = "button";
@@ -195,7 +211,7 @@ async function chiedi(domanda) {
     const r = await fetch("/api/domanda", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ domanda, data: $("data").value, precedenti: precedenti.slice(-4) }),
+      body: JSON.stringify({ domanda, ccnl: $("ccnl").value, data: $("data").value, precedenti: precedenti.slice(-4) }),
     });
     const dati = await r.json();
     if (!r.ok) throw new Error(typeof dati.detail === "string" ? dati.detail : "La domanda deve avere tra 3 e 500 caratteri.");
@@ -225,9 +241,17 @@ $("data").oninput = aggiornaLinea;
 $("domanda").oninput = (e) => { e.target.style.height = ""; e.target.style.height = `${e.target.scrollHeight + 4}px`; };
 $("domanda").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); invia(); } };
 $("modulo").onsubmit = (e) => { e.preventDefault(); invia(); };
-$("nuova").onclick = () => { turno++; precedenti = []; $("chiedi").disabled = false; $("nuova").hidden = true; mostraInizio(); $("domanda").focus(); };
+function nuovaChat() {
+  turno++;
+  precedenti = [];
+  $("chiedi").disabled = false;
+  $("nuova").hidden = true;
+  mostraInizio();
+}
+$("nuova").onclick = () => { nuovaChat(); $("domanda").focus(); };
+$("ccnl").onchange = () => { $("data").value = oggi; mostraVersioni(); nuovaChat(); }; // la chat vale per un contratto solo
 mostraInizio();
-mostraVersioni();
+caricaContratti();
 </script>
 </body>
 </html>

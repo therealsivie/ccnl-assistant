@@ -1,6 +1,7 @@
 """PostgreSQL con pgvector: una riga per ogni chunk, con le date di validità e l'embedding."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
 
 import numpy as np
@@ -25,6 +26,7 @@ CREATE TABLE chunk (
     valido_dal date NOT NULL,
     valido_al  date NOT NULL,  -- ultimo giorno di validità, compreso
     parte      int NOT NULL,   -- 0 = articolo intero
+    nome       text NOT NULL,  -- il titolo del contratto
     embedding  vector({dimensioni}) NOT NULL
 )
 """).format(dimensioni=sql.Literal(DIMENSIONI))
@@ -44,32 +46,58 @@ def sostituisci_chunk(conn: psycopg.Connection, chunk: Sequence[Chunk], embeddin
         conn.execute(SCHEMA)
         for c, vettore in zip(chunk, embedding, strict=True):
             conn.execute(
-                "INSERT INTO chunk VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (c.id, c.ccnl, c.titolo, c.articolo, c.rubrica, c.testo, c.valido_dal, c.valido_al, c.parte, vettore),
+                "INSERT INTO chunk VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    c.id,
+                    c.ccnl,
+                    c.titolo,
+                    c.articolo,
+                    c.rubrica,
+                    c.testo,
+                    c.valido_dal,
+                    c.valido_al,
+                    c.parte,
+                    c.nome,
+                    vettore,
+                ),
             )
 
 
-def chunk_in_vigore(conn: psycopg.Connection, giorno: date) -> list[Chunk]:
-    """Tutti gli articoli validi in quel giorno."""
+def chunk_in_vigore(conn: psycopg.Connection, ccnl: str, giorno: date) -> list[Chunk]:
+    """Tutti gli articoli di un contratto validi in quel giorno."""
     with conn.cursor(row_factory=class_row(Chunk)) as cur:
         return cur.execute(
             """
-            SELECT ccnl, titolo, articolo, rubrica, testo, valido_dal, valido_al, parte
-            FROM chunk WHERE %s BETWEEN valido_dal AND valido_al ORDER BY id
+            SELECT ccnl, titolo, articolo, rubrica, testo, valido_dal, valido_al, parte, nome
+            FROM chunk WHERE ccnl = %s AND %s BETWEEN valido_dal AND valido_al ORDER BY id
             """,
-            (giorno,),
+            (ccnl, giorno),
         ).fetchall()
 
 
-def id_piu_simili(conn: psycopg.Connection, vettore: np.ndarray, giorno: date, limite: int) -> list[str]:
-    """Gli id degli articoli validi in quel giorno, dal più vicino al più lontano (distanza coseno)."""
+def id_piu_simili(conn: psycopg.Connection, vettore: np.ndarray, ccnl: str, giorno: date, limite: int) -> list[str]:
+    """Gli id degli articoli del contratto validi in quel giorno, dal più vicino al più lontano (distanza coseno)."""
     righe = conn.execute(
-        "SELECT id FROM chunk WHERE %s BETWEEN valido_dal AND valido_al ORDER BY embedding <=> %s, id LIMIT %s",
-        (giorno, vettore, limite),
+        """
+        SELECT id FROM chunk WHERE ccnl = %s AND %s BETWEEN valido_dal AND valido_al
+        ORDER BY embedding <=> %s, id LIMIT %s
+        """,
+        (ccnl, giorno, vettore, limite),
     ).fetchall()
     return [id_ for (id_,) in righe]
 
 
-def versioni(conn: psycopg.Connection) -> list[tuple[date, date]]:
-    """I periodi di validità presenti nel database, dal più vecchio."""
-    return conn.execute("SELECT DISTINCT valido_dal, valido_al FROM chunk ORDER BY valido_dal").fetchall()
+@dataclass(frozen=True)
+class Versione:
+    ccnl: str
+    nome: str
+    valido_dal: date
+    valido_al: date
+
+
+def versioni(conn: psycopg.Connection) -> list[Versione]:
+    """I contratti presenti nel database con i loro periodi di validità, dal più vecchio."""
+    with conn.cursor(row_factory=class_row(Versione)) as cur:
+        return cur.execute(
+            "SELECT DISTINCT ccnl, nome, valido_dal, valido_al FROM chunk ORDER BY ccnl, valido_dal"
+        ).fetchall()

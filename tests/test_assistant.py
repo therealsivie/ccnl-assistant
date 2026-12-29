@@ -6,6 +6,7 @@ from conftest import LLMFinto
 from ccnl_assistant.assistant import NON_LO_SO, Scambio, componi_ricerca, passaggio_presente, rispondi
 from ccnl_assistant.calcoli import Decorrenza, ImportoNelTempo, PreavvisoRidotto
 
+CCNL = "servizi-digitali"
 OGGI = date(2026, 6, 1)
 BUONO_PASTO = "servizi-digitali:art-43@2025-01-01"
 FRASE = "è riconosciuto un buono pasto del valore nominale di 8 euro"
@@ -13,7 +14,7 @@ FRASE = "è riconosciuto un buono pasto del valore nominale di 8 euro"
 
 def test_risposta_con_la_sua_fonte(conn, embedder):
     llm = LLMFinto("Vale 8 euro.", [(BUONO_PASTO, FRASE)])
-    r = rispondi(conn, embedder, llm, "valore del buono pasto", OGGI)
+    r = rispondi(conn, embedder, llm, "valore del buono pasto", CCNL, OGGI)
     assert r.testo == "Vale 8 euro."
     assert [(f.articolo.id, f.passaggi) for f in r.fonti] == [(BUONO_PASTO, (FRASE,))]
     assert not r.calcolata
@@ -31,7 +32,7 @@ def test_risposta_con_la_sua_fonte(conn, embedder):
     ],
 )
 def test_senza_citazioni_valide_non_lo_so(conn, embedder, citazioni):
-    r = rispondi(conn, embedder, LLMFinto("Vale 9 euro.", citazioni), "valore del buono pasto", OGGI)
+    r = rispondi(conn, embedder, LLMFinto("Vale 9 euro.", citazioni), "valore del buono pasto", CCNL, OGGI)
     assert r.testo == NON_LO_SO
     assert r.fonti == ()
     assert r.trovati
@@ -52,13 +53,13 @@ def test_il_calcolo_sostituisce_il_testo_dell_llm(conn, embedder):
     regola = "In caso di dimissioni i termini sono ridotti della metà"
     citazioni = [(preavviso, "livelli C1, C2 e C3: 30 giorni di calendario")]
     calcolo = PreavvisoRidotto(tipo="preavviso_ridotto", caso="dimissioni", giorni_interi=30, regola=regola)
-    r = rispondi(conn, embedder, LLMFinto("Sono 99 giorni.", citazioni, calcolo), "preavviso dimissioni", OGGI)
+    r = rispondi(conn, embedder, LLMFinto("Sono 99 giorni.", citazioni, calcolo), "preavviso dimissioni", CCNL, OGGI)
     assert "15 giorni" in r.testo
     assert r.calcolata
     assert r.fonti[0].passaggi == (citazioni[0][1], regola)  # si mostra anche la frase sulla riduzione
 
     inventato = calcolo.model_copy(update={"giorni_interi": 77})  # 77 non è nell'articolo
-    r = rispondi(conn, embedder, LLMFinto("", citazioni, inventato), "preavviso dimissioni", OGGI)
+    r = rispondi(conn, embedder, LLMFinto("", citazioni, inventato), "preavviso dimissioni", CCNL, OGGI)
     assert r.testo == NON_LO_SO
 
 
@@ -67,7 +68,7 @@ def test_una_riduzione_che_il_contratto_non_prevede_e_scartata(conn, embedder):
     regola = "In caso di dimissioni i termini sono ridotti della metà"
     calcolo = PreavvisoRidotto(tipo="preavviso_ridotto", caso="dimissioni", giorni_interi=90, regola=regola)
     citazioni = [("servizi-digitali:art-60@2022-01-01", "livelli A1 e A2: 90 giorni di calendario")]
-    r = rispondi(conn, embedder, LLMFinto("", citazioni, calcolo), "preavviso dimissioni", date(2023, 6, 1))
+    r = rispondi(conn, embedder, LLMFinto("", citazioni, calcolo), "preavviso dimissioni", CCNL, date(2023, 6, 1))
     assert r.testo == NON_LO_SO
 
 
@@ -82,7 +83,7 @@ def test_una_riduzione_che_il_contratto_non_prevede_e_scartata(conn, embedder):
 def test_il_preavviso_si_dimezza_solo_nel_caso_previsto_dalla_regola(conn, embedder, caso, regola, attesa):
     citazioni = [("servizi-digitali:art-60@2025-01-01", "livelli B1, B2 e B3: 60 giorni di calendario")]
     calcolo = PreavvisoRidotto(tipo="preavviso_ridotto", caso=caso, giorni_interi=60, regola=regola)
-    r = rispondi(conn, embedder, LLMFinto("", citazioni, calcolo), "preavviso licenziamento", OGGI)
+    r = rispondi(conn, embedder, LLMFinto("", citazioni, calcolo), "preavviso licenziamento", CCNL, OGGI)
     if attesa is None:
         assert r.testo == NON_LO_SO
     else:
@@ -94,13 +95,13 @@ def test_un_importo_non_ancora_in_vigore_non_e_una_risposta(conn, embedder):
         tipo="importo_nel_tempo", voce="Minimo", decorrenze=[Decorrenza(dal=date(2026, 1, 1), importo="1.950 euro")]
     )
     llm = LLMFinto("1.950 euro", [("servizi-digitali:art-40@2025-01-01", "| C2 | 1.950 euro |")], calcolo)
-    assert rispondi(conn, embedder, llm, "retribuzione minima C2", date(2025, 6, 1)).testo == NON_LO_SO
-    assert "1.950 euro" in rispondi(conn, embedder, llm, "retribuzione minima C2", OGGI).testo
+    assert rispondi(conn, embedder, llm, "retribuzione minima C2", CCNL, date(2025, 6, 1)).testo == NON_LO_SO
+    assert "1.950 euro" in rispondi(conn, embedder, llm, "retribuzione minima C2", CCNL, OGGI).testo
 
 
 def test_l_llm_vede_solo_la_versione_in_vigore(conn, embedder):
     llm = LLMFinto()
-    rispondi(conn, embedder, llm, "valore del buono pasto", date(2023, 6, 1))
+    rispondi(conn, embedder, llm, "valore del buono pasto", CCNL, date(2023, 6, 1))
     assert "7 euro" in llm.messaggio
     assert "2023-06-01" in llm.messaggio
     assert "@2025-01-01" not in llm.messaggio
@@ -115,5 +116,5 @@ def test_la_ricerca_riceve_la_conversazione():
 
 def test_senza_contratto_in_vigore_non_risponde(conn, embedder):
     llm = LLMFinto("Vale 8 euro.", [(BUONO_PASTO, FRASE)])
-    r = rispondi(conn, embedder, llm, "valore del buono pasto", date(2030, 1, 1))
+    r = rispondi(conn, embedder, llm, "valore del buono pasto", CCNL, date(2030, 1, 1))
     assert (r.testo, r.trovati) == (NON_LO_SO, ())

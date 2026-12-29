@@ -122,6 +122,7 @@ def rispondi(
     embedder: Embedder,
     llm: LLM,
     domanda: str,
+    ccnl: str,
     giorno: date,
     precedenti: Sequence[Scambio] = (),
     k: int = 5,
@@ -129,7 +130,7 @@ def rispondi(
     # Chi chiede dice "paga", il contratto dice "retribuzione": si cerca con entrambe le versioni della domanda.
     ricerca = llm.genera(SISTEMA_RICERCA, componi_ricerca(domanda, precedenti), RicercaLLM)
     completa = ricerca.domanda_completa if precedenti else domanda
-    trovati = tuple(cerca(conn, embedder, [completa, ricerca.riscritta], giorno, k))
+    trovati = tuple(cerca(conn, embedder, [completa, ricerca.riscritta], ccnl, giorno, k))
     if not trovati:
         return Risposta(NON_LO_SO, (), ())
 

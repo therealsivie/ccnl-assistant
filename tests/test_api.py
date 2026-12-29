@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from ccnl_assistant.api import app, dai_connessione, dai_embedder, dai_llm_o_503
 from ccnl_assistant.llm import ErroreLLM
 
+CCNL = "servizi-digitali"
 BUONO_PASTO = "servizi-digitali:art-43@2025-01-01"
 
 
@@ -28,7 +29,9 @@ def client(conn, embedder) -> Iterator[TestClient]:
 
 
 def test_domanda(client):
-    r = client.post("/api/domanda", json={"domanda": "valore del buono pasto", "data": "2026-06-01"}).json()
+    r = client.post(
+        "/api/domanda", json={"ccnl": CCNL, "domanda": "valore del buono pasto", "data": "2026-06-01"}
+    ).json()
     assert r["risposta"] == "Vale 8 euro."
     assert r["data"] == "2026-06-01"
     assert [(f["id"], f["valido_al"], f["passaggi"]) for f in r["fonti"]] == [
@@ -38,26 +41,33 @@ def test_domanda(client):
 
 
 def test_nella_vecchia_versione_quella_fonte_non_vale(client):
-    r = client.post("/api/domanda", json={"domanda": "valore del buono pasto", "data": "2023-06-01"}).json()
+    r = client.post(
+        "/api/domanda", json={"ccnl": CCNL, "domanda": "valore del buono pasto", "data": "2023-06-01"}
+    ).json()
     assert r["fonti"] == []
     assert r["risposta"].startswith("Non lo so")
 
 
 def test_domanda_vuota(client):
-    assert client.post("/api/domanda", json={"domanda": ""}).status_code == 422
+    assert client.post("/api/domanda", json={"ccnl": CCNL, "domanda": ""}).status_code == 422
 
 
 def test_errore_del_provider_senza_dettagli_interni(client):
     app.dependency_overrides[dai_llm_o_503] = lambda: LLMGuasto()
-    r = client.post("/api/domanda", json={"domanda": "buono pasto", "data": "2026-06-01"})
+    r = client.post("/api/domanda", json={"ccnl": CCNL, "domanda": "buono pasto", "data": "2026-06-01"})
     assert r.status_code == 502
     assert "dettaglio interno" not in r.text
 
 
+def test_contratto_non_caricato(client):
+    assert client.post("/api/domanda", json={"ccnl": "altro", "domanda": "buono pasto"}).status_code == 404
+
+
 def test_versioni(client):
+    nome = "CCNL di esempio per i dipendenti del settore Servizi Digitali"
     assert client.get("/api/versioni").json() == [
-        {"valido_dal": "2022-01-01", "valido_al": "2024-12-31"},
-        {"valido_dal": "2025-01-01", "valido_al": "2027-12-31"},
+        {"ccnl": CCNL, "nome": nome, "valido_dal": "2022-01-01", "valido_al": "2024-12-31"},
+        {"ccnl": CCNL, "nome": nome, "valido_dal": "2025-01-01", "valido_al": "2027-12-31"},
     ]
 
 

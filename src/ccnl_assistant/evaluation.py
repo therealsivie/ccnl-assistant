@@ -1,10 +1,11 @@
-"""Valutazione: python -m ccnl_assistant.evaluation [ricerca|risposte] [--serie verifica|calcoli|parlato|ced]
+"""Valutazione: python -m ccnl_assistant.evaluation [ricerca|risposte] [--serie <nome>]
 
 "ricerca" misura il retriever e non usa l'LLM. "risposte" misura il sistema intero e richiede una chiave.
 Serie "verifica": domande scritte dopo aver visto gli errori sulle prime e prima di correggerli.
 Serie "calcoli": giorni, ratei, preavvisi e decorrenze.
 Serie "parlato": parole di tutti i giorni, scritte prima di correggere la fusione delle ricerche.
 Serie "ced": domande su un CCNL reale, che va prima scaricato (docs/ccnl-reali.md).
+Per un altro contratto basta aggiungere eval/domande-<nome>.jsonl.
 I risultati finiscono in eval/risultati/, con le singole risposte da rileggere a mano.
 """
 
@@ -32,6 +33,7 @@ VALORI_K = (1, 3, 5)
 
 def valuta_ricerca(conn: psycopg.Connection, embedder: Embedder, casi: Sequence[Caso]) -> str:
     """Recall@k dei tre metodi sulle domande che hanno una risposta, più l'elenco degli errori."""
+    ccnl = contratto(casi)
     con_risposta = [c for c in casi if c.atteso is not None]
     attesi = [c.atteso or "" for c in con_risposta]
     righe = [
@@ -51,7 +53,7 @@ def valuta_ricerca(conn: psycopg.Connection, embedder: Embedder, casi: Sequence[
     ]
     for metodo in get_args(Metodo):
         classifiche = [
-            [id_articolo(a.id) for a in cerca(conn, embedder, [c.domanda], c.data, max(VALORI_K), metodo)]
+            [id_articolo(a.id) for a in cerca(conn, embedder, [c.domanda], ccnl, c.data, max(VALORI_K), metodo)]
             for c in con_risposta
         ]
         recall = [recall_at_k(classifiche, attesi, k) for k in VALORI_K]
@@ -65,9 +67,10 @@ def valuta_ricerca(conn: psycopg.Connection, embedder: Embedder, casi: Sequence[
 
 def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, modello: str, casi: Sequence[Caso]) -> str:
     """Citazioni e rifiuti del sistema intero, più tutte le risposte da rileggere a mano."""
+    ccnl = contratto(casi)
     # Il tempo se ne va in attesa dell'LLM: cinque domande alla volta. La connessione regola da sola gli accessi.
     with ThreadPoolExecutor(5) as gruppo:
-        risposte = list(gruppo.map(lambda c: rispondi(conn, embedder, llm, c.domanda, c.data), casi))
+        risposte = list(gruppo.map(lambda c: rispondi(conn, embedder, llm, c.domanda, ccnl, c.data), casi))
     esiti = [
         Esito(c, r.testo, tuple(dict.fromkeys(id_articolo(f.articolo.id) for f in r.fonti)))
         for c, r in zip(casi, risposte, strict=True)
@@ -85,6 +88,11 @@ def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, mode
     righe.append("| --- | --- | --- | --- | --- | --- |")
     righe += [riga_risposta(c, r) for c, r in zip(casi, risposte, strict=True)]
     return "\n".join(righe) + "\n"
+
+
+def contratto(casi: Sequence[Caso]) -> str:
+    """Il contratto a cui si riferisce una serie, letto dagli id attesi: "ced:art-179@2025-09-01" -> "ced"."""
+    return next(c.atteso for c in casi if c.atteso).split(":")[0]
 
 
 def riga_risposta(caso: Caso, risposta: Risposta) -> str:
@@ -106,7 +114,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Valuta la ricerca o le risposte dell'assistente")
     parser.add_argument("cosa", choices=["ricerca", "risposte"])
     parser.add_argument(
-        "--serie", choices=["verifica", "calcoli", "parlato", "ced"], help="senza, usa le 30 domande principali"
+        "--serie",
+        choices=sorted(f.stem.removeprefix("domande-") for f in DOMANDE.glob("domande-*.jsonl")),
+        help="un file eval/domande-<serie>.jsonl; senza, usa le 30 domande principali",
     )
     argomenti = parser.parse_args()
     cosa, suffisso = argomenti.cosa, f"-{argomenti.serie}" if argomenti.serie else ""

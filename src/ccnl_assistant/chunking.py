@@ -11,6 +11,7 @@ Struttura attesa del documento:
 """
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 
@@ -32,7 +33,9 @@ MESI = {
 # Il modello di embedding legge 512 token: 1200 caratteri di italiano ci stanno con margine.
 MAX_CARATTERI = 1200
 
-VALIDITA = re.compile(r"^Validità: dal (\d+) (\w+) (\d{4}) al (\d+) (\w+) (\d{4})", re.MULTILINE)
+_DATA = rf"(\d+)°? ({'|'.join(MESI)}) (\d{{4}})"
+VALIDITA = re.compile(rf"^Validità: dal {_DATA} al {_DATA}", re.MULTILINE)
+NOME = re.compile(r"^# (.+)$", re.MULTILINE)
 ARTICOLO = re.compile(r"^### Art\. (\S+) — (.+)$", re.MULTILINE)
 TITOLO = re.compile(r"^## (.+)$", re.MULTILINE)
 
@@ -49,6 +52,7 @@ class Chunk:
     valido_dal: date
     valido_al: date  # ultimo giorno di validità, compreso
     parte: int = 0  # 0 = articolo intero, altrimenti 1, 2, 3...
+    nome: str = ""  # il titolo del contratto, da mostrare a chi legge
 
     @property
     def id(self) -> str:
@@ -117,9 +121,27 @@ def dividi(testo: str, massimo: int = MAX_CARATTERI) -> list[str]:
     return [testo]
 
 
+def controlla_struttura(testo: str) -> None:
+    for riga in re.findall(r"^###.*$", testo, re.MULTILINE):
+        if not ARTICOLO.fullmatch(riga):
+            raise ValueError(f"intestazione non riconosciuta: {riga!r}. Serve '### Art. 30 — Ferie'")
+    if ARTICOLO.search(TITOLO.split(testo)[0]):
+        raise ValueError("ci sono articoli prima del primo titolo ('## TITOLO I — ...')")
+    numeri = Counter(numero for numero, _ in ARTICOLO.findall(testo))
+    if doppi := [numero for numero, quanti in numeri.items() if quanti > 1]:
+        raise ValueError(f"articoli ripetuti: {', '.join(doppi)}")
+
+
 def chunk_per_articolo(testo: str, ccnl: str) -> list[Chunk]:
-    """Divide un CCNL già pulito in un Chunk per articolo, o più d'uno se è lungo, nell'ordine del documento."""
+    """Divide un CCNL già pulito in un Chunk per articolo, o più d'uno se è lungo, nell'ordine del documento.
+
+    Solleva ValueError se una parte del documento andrebbe persa: un articolo che manca in silenzio
+    diventa un "non lo so" sbagliato.
+    """
     valido_dal, valido_al = leggi_validita(testo)
+    controlla_struttura(testo)
+    trovato = NOME.search(testo)
+    nome = trovato[1] if trovato else ccnl
     chunk: list[Chunk] = []
     # Il documento è una sequenza di TITOLI, ognuno con dentro i suoi articoli.
     # split() con gruppi di cattura restituisce: [prima, intestazione, corpo, intestazione, corpo, ...]
@@ -130,5 +152,5 @@ def chunk_per_articolo(testo: str, ccnl: str) -> list[Chunk]:
             parti = dividi(corpo.strip())
             for i, parte in enumerate(parti, start=1):
                 numero_parte = i if len(parti) > 1 else 0
-                chunk.append(Chunk(ccnl, titolo, numero, rubrica, parte, valido_dal, valido_al, numero_parte))
+                chunk.append(Chunk(ccnl, titolo, numero, rubrica, parte, valido_dal, valido_al, numero_parte, nome))
     return chunk

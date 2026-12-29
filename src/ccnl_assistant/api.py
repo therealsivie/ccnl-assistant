@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from ccnl_assistant.assistant import Fonte, Scambio, rispondi
 from ccnl_assistant.config import Impostazioni
-from ccnl_assistant.db import connetti, versioni
+from ccnl_assistant.db import Versione, connetti, versioni
 from ccnl_assistant.embeddings import Embedder, EmbedderE5
 from ccnl_assistant.llm import LLM, ErroreLLM, crea_llm
 
@@ -63,6 +63,7 @@ class ScambioAPI(BaseModel):
 
 class Domanda(BaseModel):
     domanda: str = Field(min_length=3, max_length=500)
+    ccnl: str = Field(max_length=100)  # uno di quelli elencati da /api/versioni
     data: date | None = None  # se manca, oggi
     precedenti: list[ScambioAPI] = Field(default=[], max_length=10)  # il server non conserva le chat
 
@@ -86,11 +87,6 @@ class RispostaAPI(BaseModel):
     calcolata: bool  # vero se il risultato viene dal codice e non dall'LLM
 
 
-class Versione(BaseModel):
-    valido_dal: date
-    valido_al: date
-
-
 @app.post("/api/domanda")
 def fai_domanda(
     richiesta: Domanda,
@@ -98,10 +94,12 @@ def fai_domanda(
     embedder: Annotated[Embedder, Depends(dai_embedder)],
     llm: Annotated[LLM, Depends(dai_llm_o_503)],
 ) -> RispostaAPI:
+    if richiesta.ccnl not in {v.ccnl for v in versioni(conn)}:
+        raise HTTPException(404, "Questo contratto non è caricato.")
     giorno = richiesta.data or date.today()
     try:
         precedenti = [Scambio(s.domanda, s.risposta) for s in richiesta.precedenti]
-        esito = rispondi(conn, embedder, llm, richiesta.domanda, giorno, precedenti)
+        esito = rispondi(conn, embedder, llm, richiesta.domanda, richiesta.ccnl, giorno, precedenti)
     except ErroreLLM as errore:
         log.error("errore del provider LLM: %s", errore)
         raise HTTPException(502, "Il servizio che genera le risposte non è disponibile. Riprova tra poco.") from errore
@@ -127,7 +125,7 @@ def componi_fonte(fonte: Fonte) -> FonteAPI:
 
 @app.get("/api/versioni")
 def elenca_versioni(conn: Connessione) -> list[Versione]:
-    return [Versione(valido_dal=dal, valido_al=al) for dal, al in versioni(conn)]
+    return versioni(conn)
 
 
 @app.get("/salute")
