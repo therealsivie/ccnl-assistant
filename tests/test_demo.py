@@ -1,9 +1,11 @@
+import json
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
 import pytest
 
+import demo
 from ccnl_assistant.assistant import Fonte, Risposta, RispostaLLM
 from ccnl_assistant.load import leggi_cartella
 from ccnl_assistant.metrics import Caso
@@ -29,3 +31,14 @@ def test_una_tabella_delle_paghe_non_e_una_versione():
     contratto = [c for c in leggi_cartella(Path("data")) if c.valido_dal.year == 2025]
     tabella = replace(contratto[0], articolo="Tabella A", valido_al=date(2025, 6, 30))
     assert periodi_di([*contratto, tabella]) == [(contratto[0].valido_dal, contratto[0].valido_al)]
+
+
+def test_le_risposte_salvate_dalla_demo_ritrovano_gli_articoli(tmp_path, monkeypatch):
+    monkeypatch.setattr(demo, "CARTELLA_REALI", tmp_path)
+    chunk = leggi_cartella(Path("data"))
+    assert demo.risposte_della_demo("prova", chunk) == {}
+    fonte = {"id": chunk[0].id, "passaggi": ["frase"]}
+    salvata = {"domanda": "Vale?", "data": "2026-06-15", "risposta": "Sì.", "calcolata": False, "fonti": [fonte]}
+    (tmp_path / "demo-prova.json").write_text(json.dumps([salvata]), encoding="utf-8")
+    risposta = demo.risposte_della_demo("prova", chunk)["Vale?", "2026-06-15"]
+    assert risposta.testo == "Sì." and risposta.fonti[0].articolo.id == chunk[0].id

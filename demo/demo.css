@@ -1,94 +1,110 @@
 /* Stessi colori e carattere di leonardosivieri.it */
 @font-face { font-family: "Geist"; src: url("/fonts/Geist-Regular.woff2") format("woff2"); font-display: swap; }
-:root { --fondo: #d6d6d3; --foglio: #e6e6e3; --testo: #141414; --testo-2: #3d3d3a; --tenue: #555551; --riga: #a9a9a5; --accento: oklch(0.52 0.19 38); --evidenza: oklch(0.86 0.09 60); color-scheme: light; }
+:root { --fondo: #d6d6d3; --foglio: #e6e6e3; --testo: #141414; --testo-2: #3d3d3a; --tenue: #555551; --riga: #a9a9a5; --accento: oklch(0.52 0.19 38); --mia: #cfe3c0; --sfondo: #cbcbc6; color-scheme: light; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --fondo: #161615; --foglio: #20201e; --testo: #ecebe7; --testo-2: #c9c8c3; --tenue: #9d9c97; --riga: #3d3d3a; --accento: oklch(0.70 0.17 42); --evidenza: oklch(0.38 0.08 45); color-scheme: dark; }
+  :root:not([data-theme="light"]) { --fondo: #161615; --foglio: #20201e; --testo: #ecebe7; --testo-2: #c9c8c3; --tenue: #9d9c97; --riga: #3d3d3a; --accento: oklch(0.70 0.17 42); --mia: #29452f; --sfondo: #0f0f0e; color-scheme: dark; }
 }
-:root[data-theme="dark"] { --fondo: #161615; --foglio: #20201e; --testo: #ecebe7; --testo-2: #c9c8c3; --tenue: #9d9c97; --riga: #3d3d3a; --accento: oklch(0.70 0.17 42); --evidenza: oklch(0.38 0.08 45); color-scheme: dark; }
+:root[data-theme="dark"] { --fondo: #161615; --foglio: #20201e; --testo: #ecebe7; --testo-2: #c9c8c3; --tenue: #9d9c97; --riga: #3d3d3a; --accento: oklch(0.70 0.17 42); --mia: #29452f; --sfondo: #0f0f0e; color-scheme: dark; }
 
 * { box-sizing: border-box; }
-body { margin: 0 auto; max-width: 1040px; padding: 28px 40px 48px; background: var(--fondo); color: var(--testo); font: 15px/1.5 "Geist", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
 html { background: var(--fondo); }
+body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid-template-columns: 340px minmax(0, 1fr); overflow: hidden; background: var(--fondo); color: var(--testo); font: 15px/1.45 "Geist", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: inherit; text-underline-offset: 4px; }
-:focus-visible { outline: 2px solid var(--accento); outline-offset: 3px; }
-#foglio:focus { outline: none; }
-.tenue { color: var(--tenue); }
-[hidden] { display: none !important; }
+p { margin: 0; }
+h1, h2, h3 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
+:focus-visible { outline: 2px solid var(--accento); outline-offset: 2px; }
+.solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-header { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; }
-h1 { margin: 56px 0 12px; font-weight: 400; font-size: clamp(36px, 6vw, 60px); line-height: 1.04; letter-spacing: -0.035em; }
-h2 { margin: 0; font-weight: 400; font-size: 20px; letter-spacing: -0.02em; }
-.intro { margin: 0 0 40px; max-width: 34em; font-size: 18px; line-height: 1.42; text-wrap: pretty; }
+/* A sinistra un contratto per riga, come le chat */
+.elenco { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: var(--foglio); border-right: 1px solid var(--riga); }
+.casa { padding: 18px 20px 0; font-size: 13px; }
+.elenco h1 { padding: 14px 20px 18px; font-size: 30px; line-height: 1.1; letter-spacing: -0.03em; }
+.elenco ul { margin: 0; padding: 0; list-style: none; }
+.elenco li button { display: block; width: 100%; padding: 13px 20px; text-align: left; background: none; border: 0; border-top: 1px solid var(--riga); }
+.elenco li button:hover, .elenco li [aria-current="true"] { background: var(--fondo); }
+.elenco strong { display: block; font-weight: 400; font-size: 16px; }
+.elenco li span { font-size: 13px; color: var(--tenue); }
+.avviso { margin-top: auto; padding: 24px 20px 18px; font-size: 13px; color: var(--tenue); text-wrap: pretty; }
 
-.contratto { margin-bottom: 20px; }
-.contratto label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--tenue); }
-.contratto select { width: 100%; max-width: 26em; padding: 9px 10px; font: inherit; font-size: 18px; color: inherit; background: var(--foglio); border: 1px solid var(--riga); border-radius: 0; }
-
-/* La linea del tempo: il segno indica il giorno a cui si riferisce la risposta */
-.tempo { margin-bottom: 40px; }
-.periodi { display: flex; gap: 4px; }
-.periodi button { flex: 1; text-align: left; padding: 12px 14px; background: transparent; border: 1px solid var(--riga); border-bottom-width: 4px; }
-.periodi button[aria-pressed="true"] { background: var(--foglio); border-color: var(--testo); }
-.periodi strong { display: block; font-weight: 400; font-size: 20px; letter-spacing: -0.02em; }
-.periodi span { font-size: 13px; color: var(--tenue); }
-.asse { position: relative; height: 34px; }
-.segno { position: absolute; top: -10px; width: 0; transition: left .45s cubic-bezier(.2,.7,.2,1); }
-.segno::before { content: ""; position: absolute; left: -7px; top: 0; width: 14px; height: 14px; border-radius: 50%; background: var(--accento); border: 3px solid var(--fondo); }
-.segno span { position: absolute; top: 16px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 13px; color: var(--accento); }
-
-.piano { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 32px; align-items: start; }
-.scelta label { display: block; margin: 12px 0 6px; font-size: 13px; color: var(--tenue); }
-.campo { display: flex; gap: 8px; }
-.campo input { flex: 1; min-width: 0; padding: 8px 10px; background: var(--foglio); border: 1px solid var(--riga); border-radius: 0; }
-.campo button { padding: 8px 14px; background: var(--testo); color: var(--fondo); border: 0; }
-.interruttore { margin-top: 12px; }
-.interruttore button { display: flex; align-items: center; gap: 10px; padding: 4px 0; background: none; border: 0; }
+.chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sfondo); }
+.chat > header { display: flex; align-items: center; gap: 12px; padding: 11px 20px; background: var(--foglio); border-bottom: 1px solid var(--riga); }
+.chi { flex: 1; min-width: 0; }
+.chi h2 { font-size: 17px; }
+.chi p { font-size: 13px; color: var(--tenue); }
+#indietro { display: none; padding: 0 10px 4px 0; font-size: 32px; line-height: 1; background: none; border: 0; }
+#llm { display: flex; align-items: center; gap: 10px; padding: 6px 0; background: none; border: 0; }
 .leva { position: relative; width: 38px; height: 22px; border: 1px solid var(--testo); border-radius: 11px; }
 .leva::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--testo); transition: transform .2s; }
 [aria-checked="true"] .leva { background: var(--accento); border-color: var(--accento); }
 [aria-checked="true"] .leva::after { transform: translateX(16px); background: var(--fondo); }
-#data { padding: 7px 10px; background: var(--foglio); border: 1px solid var(--riga); border-radius: 0; }
-#opzioni .nota { margin: 8px 0 0; font-size: 13px; color: var(--tenue); }
-.campo button:disabled { opacity: .6; cursor: wait; }
-.scelta ul { margin: 16px 0 0; padding: 0; list-style: none; }
-.scelta li { border-top: 1px solid var(--riga); }
-.voce { display: block; width: 100%; padding: 9px 0; text-align: left; background: none; border: 0; color: var(--testo-2); }
-.voce:hover, .voce[aria-current="true"] { color: var(--accento); }
-.link { padding: 8px 0; background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; }
 
-.foglio { background: var(--foglio); padding: 24px 28px 28px; min-height: 320px; }
-.foglio .chiesta { margin: 0 0 12px; color: var(--tenue); }
-.foglio .risposta { margin: 0; font-size: 21px; line-height: 1.38; letter-spacing: -0.01em; text-wrap: pretty; }
-.foglio .nota { margin: 10px 0 0; font-size: 13px; color: var(--tenue); }
-.foglio h3 { margin: 28px 0 8px; font-weight: 400; font-size: 15px; color: var(--tenue); }
-.altre { display: flex; flex-wrap: wrap; gap: 8px; }
-.altre button { padding: 7px 12px; background: transparent; border: 1px solid var(--testo); }
-.altre button[aria-current="true"] { background: var(--testo); color: var(--fondo); }
+.filo { position: relative; flex: 1; min-height: 0; overflow-y: auto; }
+.messaggi { display: flex; flex-direction: column; gap: 6px; max-width: 860px; margin: 0 auto; padding: 18px 24px 24px; }
+.info, .giorno { align-self: center; max-width: 34em; padding: 6px 12px; font-size: 13px; text-align: center; border-radius: 8px; background: var(--fondo); color: var(--testo-2); text-wrap: pretty; }
+.giorno { margin-top: 12px; }
+.bolla { position: relative; max-width: min(85%, 36em); padding: 8px 11px 9px; border-radius: 10px; overflow-wrap: anywhere; }
+.sua { align-self: flex-start; background: var(--foglio); border-top-left-radius: 2px; }
+.mia { align-self: flex-end; margin-top: 8px; background: var(--mia); border-top-right-radius: 2px; }
+.attesa { color: var(--tenue); animation: attesa 1.2s ease-in-out infinite alternate; }
+@keyframes attesa { to { opacity: .45; } }
+.stato { display: block; margin-top: 6px; text-align: right; font-size: 12px; color: var(--tenue); }
 
-.articolo { border-top: 1px solid var(--riga); }
-.articolo summary { padding: 12px 0; cursor: pointer; }
-.articolo mark { background: var(--evidenza); color: inherit; padding: 1px 3px; }
-.articolo q { display: block; margin-top: 6px; quotes: "«" "»"; color: var(--testo-2); }
-.articolo small { display: block; margin-top: 6px; font-size: 13px; color: var(--tenue); }
-.corpo { padding-bottom: 16px; overflow-x: auto; color: var(--testo-2); }
-.corpo p, .corpo ul { margin: 10px 0 0; }
+.citazione { margin-top: 8px; background: var(--fondo); border-left: 4px solid var(--accento); border-radius: 4px; }
+.citazione summary { display: block; padding: 7px 10px 8px; cursor: pointer; }
+.citazione summary::-webkit-details-marker { display: none; }
+.citazione strong { display: block; font-weight: 400; color: var(--accento); }
+.citazione q { display: block; margin-top: 2px; quotes: "«" "»"; color: var(--testo-2); }
+.citazione small { display: block; margin-top: 4px; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; color: var(--tenue); }
+.citazione[open] small { display: none; }
+.corpo { max-height: 50vh; overflow: auto; padding: 0 10px 12px; border-top: 1px solid var(--riga); color: var(--testo-2); }
+.corpo p, .corpo ul { margin: 10px 0 0; white-space: pre-line; }
 .corpo ul { padding-left: 18px; }
-.corpo table { margin-top: 10px; border-collapse: collapse; }
-.corpo th, .corpo td { padding: 4px 24px 4px 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--riga); }
+.corpo table { margin-top: 10px; border-collapse: collapse; overflow-wrap: normal; }
+.corpo th, .corpo td { padding: 4px 18px 4px 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--riga); }
 .corpo th { color: var(--tenue); }
 
-.note { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 32px; margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--riga); }
-.note p { margin: 0 0 12px; max-width: 62ch; text-wrap: pretty; }
+.risposte-rapide { display: flex; flex-wrap: wrap; gap: 6px; }
+.risposte-rapide button { margin-top: 8px; }
+.risposte-rapide button, .suggerite button { padding: 6px 12px; text-align: left; background: var(--foglio); border: 1px solid var(--riga); border-radius: 16px; }
+.risposte-rapide button:hover, .suggerite button:hover { border-color: var(--testo); }
 
+.chat > footer { background: var(--fondo); border-top: 1px solid var(--riga); padding: 10px 20px 14px; }
+.suggerite { display: flex; gap: 6px; margin-bottom: 10px; padding: 3px; overflow-x: auto; scrollbar-width: none; }
+.suggerite.nascoste { display: none; }
+.suggerite button { flex: none; white-space: nowrap; font-size: 14px; }
+.suggerite .tutte { background: transparent; border-color: var(--testo); }
+.scrivi { display: flex; gap: 8px; }
+.scrivi input { flex: 1; min-width: 0; padding: 10px 16px; background: var(--foglio); border: 1px solid var(--riga); border-radius: 22px; }
+.scrivi button { padding: 10px 18px; background: var(--testo); color: var(--fondo); border: 0; border-radius: 22px; }
+.scrivi button:disabled { opacity: .6; cursor: wait; }
+.opzioni { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; margin-bottom: 10px; }
+.opzioni label { display: block; margin-bottom: 4px; font-size: 13px; color: var(--tenue); }
+.opzioni input { width: 100%; padding: 8px 10px; background: var(--foglio); border: 1px solid var(--riga); border-radius: 6px; }
+.opzioni p { grid-column: 1 / -1; font-size: 13px; color: var(--tenue); text-wrap: pretty; }
+
+dialog { width: min(560px, calc(100vw - 32px)); max-height: 80vh; padding: 0; color: inherit; background: var(--foglio); border: 1px solid var(--riga); border-radius: 10px; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog header { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; background: var(--foglio); border-bottom: 1px solid var(--riga); }
+dialog h2 { font-size: 18px; }
+dialog h3 { padding: 16px 18px 6px; font-size: 13px; letter-spacing: 0; color: var(--tenue); }
+dialog ul { margin: 0; padding: 0; list-style: none; }
+dialog li button { display: block; width: 100%; padding: 9px 18px; text-align: left; background: none; border: 0; }
+dialog li button:hover { background: var(--fondo); }
+#chiudi { padding: 4px 0; background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Sul telefono si vede una cosa alla volta: l'elenco oppure la chat */
 @media (max-width: 760px) {
-  body { padding: 20px 16px 32px; }
-  h1 { margin-top: 36px; }
-  .intro { font-size: 16px; margin-bottom: 28px; }
-  .piano, .note { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .foglio { padding: 18px 16px 22px; min-height: 0; scroll-margin-top: 12px; }
-  .foglio .risposta { font-size: 18px; }
-  .periodi strong { font-size: 17px; }
+  body { grid-template-columns: minmax(0, 1fr); }
+  .chat, .in-chat .elenco { display: none; }
+  .in-chat .chat { display: flex; }
+  #indietro { display: block; }
+  input { font-size: 16px; } /* sotto i 16px iOS ingrandisce la pagina */
+  .chat > header { padding: 9px 14px; }
+  .messaggi { padding: 14px 12px 18px; }
+  .chat > footer { padding: 8px 10px 10px; }
+  .bolla { max-width: 92%; }
 }
-@media (prefers-reduced-motion: reduce) { .segno, .leva::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .leva::after { transition: none; } .attesa { animation: none; } }

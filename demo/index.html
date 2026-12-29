@@ -4,66 +4,55 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Assistente CCNL · Leonardo Sivieri</title>
-<meta name="description" content="Demo di un assistente che risponde sui contratti collettivi citando l'articolo in vigore alla data scelta, oppure dice che non lo sa.">
+<meta name="description" content="Chat che risponde sui contratti collettivi citando l'articolo in vigore alla data scelta, oppure dice che non lo sa.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script src="tema.js"></script>
 <link rel="stylesheet" href="demo.css">
 </head>
 <body>
-<header>
-  <a href="/it/">Leonardo Sivieri</a>
-  <span class="tenue" id="etichetta-demo">Demo su un contratto inventato</span>
-</header>
-
-<main>
+<nav class="elenco" aria-label="Contratti">
+  <a class="casa" href="/it/">Leonardo Sivieri</a>
   <h1>Assistente CCNL</h1>
-  <p class="intro">Risponde sui contratti di lavoro citando l'articolo in vigore quel giorno. Se il contratto non lo dice, lo ammette.</p>
+  <ul id="contratti"></ul>
+  <p class="avviso">Prima di mostrare una risposta, il programma verifica che la frase citata esista davvero nell'articolo. Non è consulenza legale.</p>
+</nav>
 
-  <div class="contratto" id="riga-contratto" hidden>
-    <label for="contratto">Contratto</label>
-    <select id="contratto"></select>
-  </div>
-
-  <section class="tempo" aria-label="Versione del contratto">
-    <div class="periodi" id="periodi"></div>
-    <div class="asse"><div class="segno" id="segno" hidden><span id="giorno"></span></div></div>
-  </section>
-
-  <div class="piano">
-    <section class="scelta" aria-labelledby="titolo-domande">
-      <h2 id="titolo-domande">Domande</h2>
-      <div class="interruttore" id="interruttore" hidden>
-        <button type="button" role="switch" aria-checked="false" id="llm"><span class="leva"></span>LLM <span id="stato">spento</span></button>
-      </div>
-      <form id="modulo">
-        <label for="testo" id="etichetta">Cerca o scrivi la tua</label>
-        <div class="campo"><input id="testo" type="text" minlength="3" maxlength="200" autocomplete="off"><button id="invia">Cerca</button></div>
-        <div id="opzioni" hidden>
-          <div id="riga-chiave">
-            <label for="chiave">Chiave API di Anthropic</label>
-            <div class="campo"><input id="chiave" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" required></div>
-            <p class="nota">Viene usata solo per le tue domande e non viene salvata. Si cancella quando spegni l'LLM o chiudi la pagina.</p>
-          </div>
+<main class="chat">
+  <header>
+    <button type="button" id="indietro" aria-label="Torna ai contratti">‹</button>
+    <div class="chi">
+      <h2 id="nome"></h2>
+      <p id="periodo"></p>
+    </div>
+    <button type="button" role="switch" aria-checked="false" id="llm" hidden>LLM<span class="leva"></span></button>
+  </header>
+  <div class="filo" id="filo" role="log" aria-label="Conversazione" tabindex="0"></div>
+  <footer>
+    <div class="suggerite" id="suggerite" role="group" aria-label="Domande con risposta registrata"></div>
+    <form id="modulo">
+      <div class="opzioni" id="opzioni" hidden>
+        <div id="riga-chiave">
+          <label for="chiave">Chiave API di Anthropic</label>
+          <input id="chiave" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" required>
+        </div>
+        <div>
           <label for="data">Contratto in vigore il</label>
           <input id="data" type="date" required>
-          <p class="nota">La domanda viene inviata ad Anthropic, che genera la risposta. Non scrivere dati personali.</p>
         </div>
-      </form>
-      <ul id="domande"></ul>
-      <button type="button" id="tutte" class="link"></button>
-    </section>
-    <section class="foglio" id="foglio" aria-live="polite" tabindex="-1"></section>
-  </div>
-
-  <section class="note">
-    <h2>Che cosa stai vedendo</h2>
-    <div>
-      <p><span id="origine">Il contratto è inventato, scritto con la struttura di quelli veri.</span> Le domande in elenco hanno risposte registrate: quelle date dall'assistente durante i test. Con l'LLM spento, una domanda nuova trova quelle simili, ma non genera una risposta.</p>
-      <p>Prima di mostrare una risposta, il programma verifica che la frase citata esista davvero nell'articolo. Giorni, ferie maturate e preavvisi li calcola il codice, non l'LLM.</p>
-      <p class="tenue">Non è consulenza legale.</p>
-    </div>
-  </section>
+        <p>La chiave non viene salvata: si cancella quando spegni l'LLM o chiudi la pagina. Le domande vanno ad Anthropic: non scrivere dati personali. Scrivile per intero, perché l'assistente non ricorda i messaggi precedenti.</p>
+      </div>
+      <div class="scrivi">
+        <input id="testo" type="text" minlength="3" maxlength="200" autocomplete="off" aria-label="La tua domanda" required>
+        <button id="invia">Invia</button>
+      </div>
+    </form>
+  </footer>
 </main>
+
+<dialog id="tutte" aria-labelledby="titolo-tutte">
+  <header><h2 id="titolo-tutte">Domande con risposta registrata</h2><button type="button" id="chiudi">Chiudi</button></header>
+  <div id="lista"></div>
+</dialog>
 <noscript><p>Per usare la demo serve JavaScript.</p></noscript>
 <script src="dati.js"></script>
 <script src="dati-reali.js"></script>

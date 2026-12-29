@@ -1,20 +1,19 @@
-// Mostra le risposte registrate in dati.js e, se ci sono, in dati-reali.js (scripts/demo.py). Solo con l'LLM acceso chiama il server: llm/chiedi.php.
+// Una chat per contratto, con le risposte registrate in dati.js e, se ci sono, in dati-reali.js (scripts/demo.py).
+// Solo con l'LLM acceso chiama il server: llm/chiedi.php.
 const reali = Boolean(window.REALI); // i contratti veri stanno solo sul sito: senza, resta quello inventato
 const contratti = window.REALI ?? [{ id: "servizi-digitali", nome: "Contratto inventato", ...window.DATI }];
-let contratto, versioni, articoli, domande, confronti; // cambiano con il contratto scelto
 const $ = (id) => document.getElementById(id);
 const crea = (tag, testo = "", classe = "") => Object.assign(document.createElement(tag), { textContent: testo, className: classe });
+const bottone = (testo, classe, premuto) => Object.assign(crea("button", testo, classe), { type: "button", onclick: premuto });
 const leggibile = (iso) => new Date(iso + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
+const anni = (v) => `${v.dal.slice(0, 4)}\u2011${v.al.slice(0, 4)}`;
 const comprende = (v, giorno) => v.dal <= giorno && giorno <= v.al;
 const oggi = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-GG
-const PRIME = 7; // quante domande si vedono prima di "mostra tutte"
+const SUGGERITE = 4;
 
-let versione;
-let aperta = null; // la domanda mostrata
-let estesa = false;
+let aperto; // il contratto della chat sullo schermo
 let acceso = false; // l'LLM: lo accende chi visita, se il server lo permette
 let serveChiave = true; // falso se il server mette a disposizione la sua
-let turno = 0; // cambia a ogni scelta: una risposta in ritardo non copre quella che si sta leggendo
 
 // Stesse regole di retrieval.py: minuscole, niente parole comuni, niente vocali finali
 const STOPWORD = new Set(("il lo la i gli le un una uno di a da in con su per tra fra e o che del dello della dei degli delle al allo alla ai agli alle dal dalla nel nella nei nelle sul sulla è sono ho ha hai mi ti si se non quanti quante quanto quanta come cosa qual quale quali quando chi").split(" "));
@@ -39,49 +38,6 @@ function classifica(ricerca, voci, testoDi, quante) {
   }).filter((r) => r.punti > 0).sort((a, b) => b.punti - a.punti).slice(0, quante).map((r) => r.voce);
 }
 
-function segnaGiorno(giorno) {
-  const [inizio, fine, qui] = [versioni[0].dal, versioni.at(-1).al, giorno].map((d) => Date.parse(d));
-  const quota = (qui - inizio) / (fine - inizio);
-  $("segno").hidden = false;
-  $("segno").style.left = `${quota * 100}%`;
-  $("giorno").textContent = leggibile(giorno);
-}
-
-function mostraPeriodi() {
-  $("periodi").replaceChildren(...versioni.map((v) => {
-    const b = crea("button");
-    b.type = "button";
-    b.setAttribute("aria-pressed", v === versione);
-    b.append(crea("strong", `Contratto ${v.dal.slice(0, 4)}\u2011${v.al.slice(0, 4)}`), crea("span", versioni.length === 1 ? `Dal ${leggibile(v.dal)}` : v === versioni.at(-1) ? "Dopo il rinnovo" : "Prima del rinnovo"));
-    b.onclick = () => { if (v !== versione) { estesa = false; $("data").value = comprende(v, oggi) ? oggi : v.al; apriVersione(v); } };
-    return b;
-  }));
-}
-
-// Prima le domande che si possono confrontare tra le due versioni
-function diVersione(v) {
-  const prime = confronti.flat().map((i) => domande[i]);
-  return [...prime, ...domande.filter((d) => !prime.includes(d))].filter((d) => comprende(v, d.data));
-}
-
-function vocePer(d) {
-  const ripetuta = domande.some((x) => x !== d && x.domanda === d.domanda); // stessa domanda, giorno diverso
-  const b = crea("button", d.domanda + (ripetuta ? ` (${leggibile(d.data)})` : ""), "voce");
-  b.type = "button";
-  b.setAttribute("aria-current", d === aperta);
-  b.onclick = () => apri(d, true);
-  return b;
-}
-
-function mostraDomande() {
-  const tutte = diVersione(versione);
-  const visibili = estesa ? tutte : tutte.slice(0, PRIME);
-  if (aperta && !visibili.includes(aperta)) visibili.push(aperta);
-  $("domande").replaceChildren(...visibili.map((d) => { const li = crea("li"); li.append(vocePer(d)); return li; }));
-  $("tutte").hidden = tutte.length <= PRIME;
-  $("tutte").textContent = estesa ? "Mostra meno domande" : `Mostra tutte le ${tutte.length} domande`;
-}
-
 // Il testo degli articoli usa solo paragrafi, elenchi e tabelle. Sempre textContent, mai HTML.
 function corpoArticolo(testo) {
   return testo.split("\n\n").map((blocco) => {
@@ -104,127 +60,159 @@ function corpoArticolo(testo) {
   });
 }
 
-function mostraArticolo(a, passaggi = []) {
-  const pulita = (frase) => frase.replace(/^[\s|•-]+|[\s|;]+$/g, "").replace(/\s*\|\s*/g, ", ");
-  const dettagli = crea("details", "", "articolo");
+// La frase citata sta nel messaggio come la citazione di una chat. Premendola si legge l'articolo.
+function citazione(a, passaggi) {
+  const pulita = (frase) => frase.replace(/^[\s|•-]+|[\s|;]+$/g, "").replace(/\s*(?:\|\s*)+/g, ", ");
+  const dettagli = crea("details", "", "citazione");
   const riga = crea("summary");
-  riga.append(crea("mark", a.nome), ` ${a.rubrica}`, ...passaggi.map((p) => crea("q", pulita(p))), crea("small", "Leggi l'articolo intero"));
+  riga.append(crea("strong", `${a.nome} ${a.rubrica}`), ...passaggi.map((p) => crea("q", pulita(p))), crea("small", "Leggi l'articolo"));
   const corpo = crea("div", "", "corpo");
   corpo.append(...corpoArticolo(a.testo));
   dettagli.append(riga, corpo);
   return dettagli;
 }
 
-function mostraFoglio(contenuto, scorri) {
-  $("foglio").replaceChildren(...contenuto);
-  if (scorri && matchMedia("(max-width: 760px)").matches) $("foglio").scrollIntoView({ block: "start" });
+function messaggio(c, chi, ...contenuto) {
+  const bolla = crea("div", "", `bolla ${chi}`);
+  bolla.append(crea("span", chi === "mia" ? "Tu:" : "Assistente:", "solo-lettori"), ...contenuto);
+  c.filo.append(bolla);
+  return bolla;
 }
 
-function apri(d, scorri = false) {
-  turno++;
-  aperta = d;
-  versione = versioni.find((v) => comprende(v, d.data));
-  mostraPeriodi();
-  segnaGiorno(d.data);
-  mostraDomande();
-  const contenuto = [crea("p", d.domanda, "chiesta"), crea("p", d.risposta, "risposta")];
-  if (d.calcolata) contenuto.push(crea("p", "Risultato calcolato dal programma con i numeri dell'articolo.", "nota"));
-  const gruppo = confronti.find((g) => g.some((i) => domande[i] === d));
-  if (gruppo) {
-    const altre = crea("div", "", "altre");
-    altre.append(...gruppo.map((i) => {
-      const b = crea("button", leggibile(domande[i].data));
-      b.type = "button";
-      b.setAttribute("aria-current", domande[i] === d);
-      b.onclick = () => { apri(domande[i]); $("foglio").querySelector('.altre [aria-current="true"]').focus(); };
-      return b;
-    }));
-    contenuto.push(crea("h3", "La stessa cosa, chiesta in un altro giorno"), altre);
+// Il separatore delle chat, ma con il giorno a cui si riferisce la risposta: decide la versione del contratto
+function domandaIn(c, testo, giorno) {
+  if (giorno && c.giorno !== giorno) {
+    c.giorno = giorno;
+    c.filo.append(crea("p", `Contratto in vigore il ${leggibile(giorno)}`, "giorno"));
   }
-  if (d.fonti.length) contenuto.push(crea("h3", "Da dove viene"), ...d.fonti.map((f) => mostraArticolo(articoli[f.id], f.passaggi)));
-  mostraFoglio(contenuto, scorri);
+  return messaggio(c, "mia", crea("p", testo));
 }
 
-function apriVersione(v) {
-  const prima = diVersione(v)[0];
-  if (prima) return apri(prima);
-  turno++;
-  aperta = null;
-  versione = v;
-  mostraPeriodi();
-  mostraDomande();
-  $("segno").hidden = true;
-  mostraFoglio([crea("p", "Per questa versione non ci sono risposte registrate.", "risposta"), crea("p", "Accendi l'LLM per fare una domanda.", "nota")], false);
+function mostraDa(c, bolla) {
+  if (c === aperto) $("filo").scrollTop = bolla.offsetTop - 56; // si parte dalla domanda, anche se la risposta è lunga
 }
 
-function scegli(id) {
-  contratto = contratti.find((c) => c.id === id);
-  ({ versioni, articoli, domande, confronti } = contratto);
-  estesa = false;
-  $("data").value = oggi;
-  apriVersione(versioni.find((v) => comprende(v, oggi)) ?? versioni.at(-1));
-}
-
-function cerca(testo) {
-  turno++;
-  const candidate = diVersione(versione);
-  const uguale = candidate.find((d) => tokenizza(d.domanda).join(" ") === tokenizza(testo).join(" "));
-  if (uguale) return apri(uguale, true);
-  aperta = null;
-  mostraDomande();
-  $("segno").hidden = true;
-  const simili = classifica(testo, candidate, (d) => d.domanda, 3);
-  const vicini = classifica(testo, Object.keys(articoli).filter((id) => versione.dal <= articoli[id].dal && articoli[id].al <= versione.al), (id) => articoli[id].indice, 3);
-  const contenuto = [crea("p", testo, "chiesta")];
-  if (!simili.length && !vicini.length) {
-    contenuto.push(crea("p", "Nessuna domanda registrata contiene queste parole.", "risposta"), crea("p", "Prova con ferie, preavviso o straordinario, oppure accendi l'LLM.", "nota"));
-  } else {
-    contenuto.push(crea("p", "Questa domanda non è tra quelle registrate.", "risposta"), crea("p", "Qui l'LLM è spento: vedi ciò che contiene parole simili, non una risposta.", "nota"));
-    if (simili.length) contenuto.push(crea("h3", "Domande simili con risposta"), ...simili.map(vocePer));
-    if (vicini.length) contenuto.push(crea("h3", "Articoli con parole simili"), ...vicini.map((id) => mostraArticolo(articoli[id])));
+function registrata(c, d) {
+  c.fatte.add(d);
+  const mia = domandaIn(c, d.domanda, d.data);
+  const contenuto = [crea("p", d.risposta), ...d.fonti.map((f) => citazione(c.articoli[f.id], f.passaggi))];
+  const altre = (c.confronti.find((g) => g.some((i) => c.domande[i] === d)) ?? []).map((i) => c.domande[i]).filter((x) => x !== d);
+  if (altre.length) {
+    const riga = crea("div", "", "risposte-rapide");
+    riga.append(...altre.map((x) => bottone(`E il ${leggibile(x.data)}?`, "", () => registrata(c, x))));
+    contenuto.push(riga);
   }
-  mostraFoglio(contenuto, true);
+  contenuto.push(crea("small", d.calcolata ? "Registrata, calcolata dal programma" : "Registrata", "stato"));
+  messaggio(c, "sua", ...contenuto);
+  suggerisci();
+  mostraDa(c, mia);
 }
 
-async function chiedi(domanda, giorno) {
-  const mio = ++turno;
-  const suo = contratto; // chi legge può cambiarlo mentre aspetta
-  aperta = null;
-  versione = versioni.find((v) => comprende(v, giorno)) ?? versione;
-  mostraPeriodi();
-  mostraDomande();
-  if (versioni.some((v) => comprende(v, giorno))) segnaGiorno(giorno);
-  else $("segno").hidden = true;
-  const chiesta = crea("p", domanda, "chiesta");
-  mostraFoglio([chiesta, crea("p", "Leggo il contratto…", "risposta")], true);
+function cerca(c, testo) {
+  const cercata = tokenizza(testo).join(" ");
+  const uguali = c.domande.filter((d) => tokenizza(d.domanda).join(" ") === cercata);
+  if (uguali.length) return registrata(c, uguali.sort((a, b) => b.data.localeCompare(a.data))[0]);
+  const mia = domandaIn(c, testo);
+  const simili = classifica(testo, c.domande, (d) => d.domanda, 3);
+  const riga = crea("div", "", "risposte-rapide");
+  riga.append(...simili.map((d) => bottone(etichetta(c, d), "", () => registrata(c, d))));
+  const come = $("llm").hidden ? "" : " Per farla davvero accendi l'LLM, in alto.";
+  messaggio(c, "sua", crea("p", `Questa domanda non è tra quelle registrate.${come}${simili.length ? " Le più simili:" : ""}`), riga);
+  mostraDa(c, mia);
+}
+
+async function chiedi(c, domanda, giorno) {
+  const mia = domandaIn(c, domanda, giorno);
+  const attesa = messaggio(c, "sua", crea("p", "Leggo il contratto…", "attesa"));
+  mostraDa(c, mia);
   $("invia").disabled = true;
   let contenuto;
   try {
     const r = await fetch("llm/chiedi.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contratto: contratto.id, domanda, data: giorno, ...(serveChiave && { chiave: $("chiave").value.trim() }) }),
+      body: JSON.stringify({ contratto: c.id, domanda, data: giorno, ...(serveChiave && { chiave: $("chiave").value.trim() }) }),
     });
     const dati = await r.json();
     if (!r.ok) throw new Error(dati.errore);
-    const nota = `Generata adesso, ${reali ? suo.nome : "sul contratto"} in vigore il ${leggibile(giorno)}.${dati.calcolata ? " Risultato calcolato dal programma con i numeri dell'articolo." : ""}`;
-    contenuto = [crea("p", dati.risposta, "risposta"), crea("p", nota, "nota")];
-    if (dati.fonti.length) contenuto.push(crea("h3", "Da dove viene"), ...dati.fonti.map((f) => mostraArticolo(f.articolo ?? suo.articoli[f.id], f.passaggi)));
+    const stato = dati.calcolata ? "Generata adesso, calcolata dal programma" : "Generata adesso";
+    contenuto = [crea("p", dati.risposta), ...dati.fonti.map((f) => citazione(f.articolo ?? c.articoli[f.id], f.passaggi)), crea("small", stato, "stato")];
   } catch (errore) {
-    const testo = errore instanceof TypeError || errore instanceof SyntaxError ? "Il server non risponde. Riprova tra poco." : errore.message;
-    contenuto = [crea("p", testo, "risposta")];
+    const guasto = errore instanceof TypeError || errore instanceof SyntaxError;
+    contenuto = [crea("p", guasto ? "Il server non risponde. Riprova tra poco." : errore.message)];
   }
   $("invia").disabled = false;
-  if (mio === turno) mostraFoglio([chiesta, ...contenuto], false);
+  attesa.remove(); // un messaggio nuovo e non modificato, così lo annuncia anche chi legge lo schermo a voce
+  messaggio(c, "sua", ...contenuto);
+  mostraDa(c, mia);
+}
+
+// Prima quelle che si possono confrontare in giorni diversi, poi dalla versione più recente
+function ordinate(c) {
+  const prime = c.confronti.map((g) => c.domande[g.at(-1)]);
+  const altre = c.domande.filter((d) => !prime.includes(d));
+  const attuale = (d) => comprende(c.versioni.at(-1), d.data);
+  return [...prime, ...altre.filter(attuale), ...altre.filter((d) => !attuale(d))];
+}
+
+function etichetta(c, d) {
+  const ripetuta = c.domande.some((x) => x !== d && x.domanda === d.domanda); // stessa domanda, giorno diverso
+  return d.domanda + (ripetuta ? ` (${leggibile(d.data)})` : "");
+}
+
+function suggerisci() {
+  const c = aperto;
+  const nuove = ordinate(c).filter((d) => !c.fatte.has(d)).slice(0, SUGGERITE);
+  const tutte = bottone(`Tutte le ${c.domande.length} domande`, "tutte", () => { elenca(c); $("tutte").showModal(); });
+  $("suggerite").replaceChildren(tutte, ...nuove.map((d) => bottone(etichetta(c, d), "", () => registrata(c, d))));
+  $("suggerite").scrollLeft = 0;
+  $("suggerite").hidden = c.domande.length === 0;
+}
+
+function elenca(c) {
+  $("lista").replaceChildren(...[...c.versioni].reverse().flatMap((v) => {
+    const ul = crea("ul");
+    ul.append(...ordinate(c).filter((d) => comprende(v, d.data)).map((d) => {
+      const li = crea("li");
+      li.append(bottone(etichetta(c, d), "", () => { $("tutte").close(); registrata(c, d); }));
+      return li;
+    }));
+    return ul.children.length ? [crea("h3", `Contratto ${anni(v)}`), ul] : [];
+  }));
+}
+
+function apri(c) {
+  aperto = c;
+  $("nome").textContent = c.nome;
+  $("periodo").textContent = `Contratto ${c.versioni.map(anni).join(" e ")}`;
+  $("filo").replaceChildren(c.filo);
+  $("filo").scrollTop = 0;
+  for (const b of $("contratti").querySelectorAll("button")) b.setAttribute("aria-current", b.value === c.id);
+  document.body.classList.add("in-chat"); // sul telefono si vede l'elenco oppure la chat
+  suggerisci();
+}
+
+function prepara(c) {
+  c.fatte = new Set();
+  c.filo = crea("div", "", "messaggi");
+  c.filo.append(crea("p", reali
+    ? "I testi vengono da fonti pubbliche, come l'archivio dei contratti del CNEL, e sono convertiti in automatico: fa fede quello ufficiale."
+    : "Questo contratto è inventato, scritto con la struttura di quelli veri.", "info"));
+  messaggio(c, "sua", crea("p", "Chiedimi di paga, ferie, malattia o preavviso. Ti rispondo citando l'articolo in vigore quel giorno. Se nel contratto non c'è, te lo dico."));
+  const b = bottone("", "", () => { apri(c); $("testo").focus({ preventScroll: true }); });
+  b.value = c.id;
+  b.append(crea("strong", c.nome), crea("span", `${c.domande.length} domande con risposta registrata`));
+  const li = crea("li");
+  li.append(b);
+  $("contratti").append(li);
 }
 
 function accendi(si) {
   acceso = si;
   $("llm").setAttribute("aria-checked", si);
-  $("stato").textContent = si ? "acceso" : "spento";
-  $("etichetta").textContent = si ? "Scrivi la tua domanda" : "Cerca o scrivi la tua";
-  $("invia").textContent = si ? "Chiedi" : "Cerca";
+  $("testo").placeholder = si ? "Scrivi una domanda" : "Cerca tra le domande registrate";
   $("opzioni").hidden = !si;
+  $("suggerite").classList.toggle("nascoste", si);
   $("data").disabled = !si;
   $("riga-chiave").hidden = !serveChiave;
   $("chiave").disabled = !si || !serveChiave;
@@ -237,24 +225,24 @@ async function controllaLLM() {
     const r = await fetch("llm/chiedi.php");
     const stato = await r.json();
     serveChiave = stato.acceso !== true;
-    $("interruttore").hidden = !window.isSecureContext || (serveChiave && stato.chiave_personale !== true);
+    $("llm").hidden = !window.isSecureContext || (serveChiave && stato.chiave_personale !== true);
   } catch {} // senza PHP restano le risposte registrate
 }
 
 $("llm").onclick = () => accendi(!acceso);
-$("tutte").onclick = () => { estesa = !estesa; mostraDomande(); };
+$("indietro").onclick = () => document.body.classList.remove("in-chat");
+$("chiudi").onclick = () => $("tutte").close();
+$("data").value = oggi;
 $("modulo").onsubmit = (e) => {
   e.preventDefault();
   const testo = $("testo").value.trim();
-  if (testo.length >= 3) acceso ? chiedi(testo, $("data").value) : cerca(testo);
+  if (testo.length < 3 || $("invia").disabled) return;
+  $("testo").value = "";
+  acceso ? chiedi(aperto, testo, $("data").value) : cerca(aperto, testo);
 };
-$("contratto").append(...contratti.map((c) => new Option(c.nome, c.id)));
-$("contratto").onchange = () => scegli($("contratto").value);
-if (reali) {
-  $("riga-contratto").hidden = false;
-  $("etichetta-demo").textContent = "Demo sui contratti collettivi veri";
-  $("origine").textContent = "I testi vengono dall'archivio nazionale dei contratti del CNEL, convertiti in automatico: possono contenere errori, fa fede il testo ufficiale.";
-}
-scegli(contratti[0].id);
+contratti.forEach(prepara);
+apri(contratti[0]);
+if (aperto.domande.length) registrata(aperto, ordinate(aperto)[0]); // una prima risposta già in vista
+$("filo").scrollTop = 0;
 accendi(false);
 controllaLLM();

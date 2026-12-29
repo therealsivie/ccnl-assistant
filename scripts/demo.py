@@ -15,7 +15,7 @@ from pathlib import Path
 import anthropic
 from pydantic import BaseModel, Field
 
-from ccnl_assistant.assistant import SISTEMA, Risposta, rispondi
+from ccnl_assistant.assistant import SISTEMA, Fonte, Risposta, rispondi
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.config import Impostazioni
 from ccnl_assistant.db import connetti
@@ -202,6 +202,23 @@ def prepara_testo(chunk: Sequence[Chunk]) -> str:
     return PROTEZIONE + json.dumps(parti, ensure_ascii=False)
 
 
+def risposte_della_demo(ccnl: str, chunk: Sequence[Chunk]) -> dict[tuple[str, str], Risposta]:
+    """Le risposte date dalla demo stessa e salvate da scripts/prova_demo.py."""
+    file = CARTELLA_REALI / f"demo-{ccnl}.json"
+    if not file.exists():
+        return {}
+    per_id = {a.id: a for a in articoli_interi(chunk)}
+    return {
+        (r["domanda"], r["data"]): Risposta(
+            r["risposta"],
+            tuple(Fonte(per_id[f["id"]], tuple(f["passaggi"])) for f in r["fonti"]),
+            (),
+            r["calcolata"],
+        )
+        for r in json.loads(file.read_text(encoding="utf-8"))
+    }
+
+
 def prepara_reali() -> None:
     i, embedder = Impostazioni(), EmbedderE5()
     modello = f"{i.llm_provider} {i.llm_base_url} {i.llm_modello} {i.llm_impegno}"
@@ -214,10 +231,13 @@ def prepara_reali() -> None:
             (TESTI_REALI / f"{ccnl}.php").write_text(prepara_testo(chunk), encoding="utf-8", newline="\n")
             llm = LLMConMemoria(SoloMemoria(), modello, MEMORIA)
             coppie: list[tuple[Caso, Risposta]] = []
-            mancanti = 0
+            mancanti, della_demo = 0, risposte_della_demo(ccnl, chunk)
             for caso in leggi_casi(DOMANDE / f"domande-{ccnl}.jsonl"):
                 if not any(dal <= caso.data <= al for dal, al in periodi_di(chunk)):
                     continue  # la pagina mostra le domande sotto una versione del contratto
+                if risposta := della_demo.get((caso.domanda, str(caso.data))):
+                    coppie.append((caso, risposta))
+                    continue
                 try:
                     coppie.append((caso, rispondi(conn, embedder, llm, caso.domanda, ccnl, caso.data)))
                 except NonInMemoria:
