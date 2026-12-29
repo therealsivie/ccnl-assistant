@@ -85,6 +85,11 @@ reads the ones for commerce and domestic work without an LLM. **Each table has i
 candidate. For commerce, code checks that every wage equals the previous one plus the increase written in the agreement: 100 checks, no
 mismatch, and two totals misprinted in the official PDF.
 
+## Static demo
+
+[`demo/`](demo) is a page with no server and no LLM: it shows 54 recorded answers on the invented agreement. A new question only finds
+similar questions and articles. `python scripts/demo.py` rebuilds its data from the stored answers and never calls the LLM.
+
 ## Results
 
 [30 questions](eval/domande.jsonl), written before the retriever: 25 have an answer, 5 do not. Some are deliberately

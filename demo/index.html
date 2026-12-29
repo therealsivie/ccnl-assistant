@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente CCNL · Leonardo Sivieri</title>
+<meta name="description" content="Demo di un assistente che risponde sui contratti collettivi citando l'articolo in vigore alla data scelta, oppure dice che non lo sa.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="tema.js"></script>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header>
+  <a href="/it/">Leonardo Sivieri</a>
+  <span class="tenue">Demo con risposte registrate</span>
+</header>
+
+<main>
+  <h1>Assistente CCNL</h1>
+  <p class="intro">Risponde sui contratti di lavoro citando l'articolo in vigore quel giorno. Se il contratto non lo dice, lo ammette.</p>
+
+  <section class="tempo" aria-label="Versione del contratto">
+    <div class="periodi" id="periodi"></div>
+    <div class="asse"><div class="segno" id="segno" hidden><span id="giorno"></span></div></div>
+  </section>
+
+  <div class="piano">
+    <section class="scelta" aria-labelledby="titolo-domande">
+      <h2 id="titolo-domande">Domande</h2>
+      <form id="modulo">
+        <label for="testo">Cerca o scrivi la tua</label>
+        <div class="campo"><input id="testo" type="text" maxlength="200" autocomplete="off"><button>Cerca</button></div>
+      </form>
+      <ul id="domande"></ul>
+      <button type="button" id="tutte" class="link"></button>
+    </section>
+    <section class="foglio" id="foglio" aria-live="polite" tabindex="-1"></section>
+  </div>
+
+  <section class="note">
+    <h2>Che cosa stai vedendo</h2>
+    <div>
+      <p>Il contratto è inventato, scritto con la struttura di quelli veri. Le risposte sono quelle date dall'assistente durante i test, con ricerca, LLM e controlli in funzione. In questa pagina l'LLM è spento: una domanda nuova trova gli articoli più vicini, ma non genera una risposta.</p>
+      <p>Prima di mostrare una risposta, il programma verifica che la frase citata esista davvero nell'articolo. Giorni, ferie maturate e preavvisi li calcola il codice, non l'LLM.</p>
+      <p class="tenue">Non è consulenza legale.</p>
+    </div>
+  </section>
+</main>
+<noscript><p>Per usare la demo serve JavaScript.</p></noscript>
+<script src="dati.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>

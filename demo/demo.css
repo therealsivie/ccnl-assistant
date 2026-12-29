@@ -1,0 +1,81 @@
+/* Stessi colori e carattere di leonardosivieri.it */
+@font-face { font-family: "Geist"; src: url("/fonts/Geist-Regular.woff2") format("woff2"); font-display: swap; }
+:root { --fondo: #d6d6d3; --foglio: #e6e6e3; --testo: #141414; --testo-2: #3d3d3a; --tenue: #555551; --riga: #a9a9a5; --accento: oklch(0.52 0.19 38); --evidenza: oklch(0.86 0.09 60); color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --fondo: #161615; --foglio: #20201e; --testo: #ecebe7; --testo-2: #c9c8c3; --tenue: #9d9c97; --riga: #3d3d3a; --accento: oklch(0.70 0.17 42); --evidenza: oklch(0.38 0.08 45); color-scheme: dark; }
+}
+:root[data-theme="dark"] { --fondo: #161615; --foglio: #20201e; --testo: #ecebe7; --testo-2: #c9c8c3; --tenue: #9d9c97; --riga: #3d3d3a; --accento: oklch(0.70 0.17 42); --evidenza: oklch(0.38 0.08 45); color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1040px; padding: 28px 40px 48px; background: var(--fondo); color: var(--testo); font: 15px/1.5 "Geist", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+html { background: var(--fondo); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; text-underline-offset: 4px; }
+:focus-visible { outline: 2px solid var(--accento); outline-offset: 3px; }
+#foglio:focus { outline: none; }
+.tenue { color: var(--tenue); }
+[hidden] { display: none !important; }
+
+header { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; }
+h1 { margin: 56px 0 12px; font-weight: 400; font-size: clamp(36px, 6vw, 60px); line-height: 1.04; letter-spacing: -0.035em; }
+h2 { margin: 0; font-weight: 400; font-size: 20px; letter-spacing: -0.02em; }
+.intro { margin: 0 0 40px; max-width: 34em; font-size: 18px; line-height: 1.42; text-wrap: pretty; }
+
+/* La linea del tempo: il segno indica il giorno a cui si riferisce la risposta */
+.tempo { margin-bottom: 40px; }
+.periodi { display: flex; gap: 4px; }
+.periodi button { flex: 1; text-align: left; padding: 12px 14px; background: transparent; border: 1px solid var(--riga); border-bottom-width: 4px; }
+.periodi button[aria-pressed="true"] { background: var(--foglio); border-color: var(--testo); }
+.periodi strong { display: block; font-weight: 400; font-size: 20px; letter-spacing: -0.02em; }
+.periodi span { font-size: 13px; color: var(--tenue); }
+.asse { position: relative; height: 34px; }
+.segno { position: absolute; top: -10px; width: 0; transition: left .45s cubic-bezier(.2,.7,.2,1); }
+.segno::before { content: ""; position: absolute; left: -7px; top: 0; width: 14px; height: 14px; border-radius: 50%; background: var(--accento); border: 3px solid var(--fondo); }
+.segno span { position: absolute; top: 16px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 13px; color: var(--accento); }
+
+.piano { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 32px; align-items: start; }
+.scelta label { display: block; margin: 12px 0 6px; font-size: 13px; color: var(--tenue); }
+.campo { display: flex; gap: 8px; }
+.campo input { flex: 1; min-width: 0; padding: 8px 10px; background: var(--foglio); border: 1px solid var(--riga); border-radius: 0; }
+.campo button { padding: 8px 14px; background: var(--testo); color: var(--fondo); border: 0; }
+.scelta ul { margin: 16px 0 0; padding: 0; list-style: none; }
+.scelta li { border-top: 1px solid var(--riga); }
+.voce { display: block; width: 100%; padding: 9px 0; text-align: left; background: none; border: 0; color: var(--testo-2); }
+.voce:hover, .voce[aria-current="true"] { color: var(--accento); }
+.link { padding: 8px 0; background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; }
+
+.foglio { background: var(--foglio); padding: 24px 28px 28px; min-height: 320px; }
+.foglio .chiesta { margin: 0 0 12px; color: var(--tenue); }
+.foglio .risposta { margin: 0; font-size: 21px; line-height: 1.38; letter-spacing: -0.01em; text-wrap: pretty; }
+.foglio .nota { margin: 10px 0 0; font-size: 13px; color: var(--tenue); }
+.foglio h3 { margin: 28px 0 8px; font-weight: 400; font-size: 15px; color: var(--tenue); }
+.altre { display: flex; flex-wrap: wrap; gap: 8px; }
+.altre button { padding: 7px 12px; background: transparent; border: 1px solid var(--testo); }
+.altre button[aria-current="true"] { background: var(--testo); color: var(--fondo); }
+
+.articolo { border-top: 1px solid var(--riga); }
+.articolo summary { padding: 12px 0; cursor: pointer; }
+.articolo mark { background: var(--evidenza); color: inherit; padding: 1px 3px; }
+.articolo q { display: block; margin-top: 6px; quotes: "«" "»"; color: var(--testo-2); }
+.articolo small { display: block; margin-top: 6px; font-size: 13px; color: var(--tenue); }
+.corpo { padding-bottom: 16px; overflow-x: auto; color: var(--testo-2); }
+.corpo p, .corpo ul { margin: 10px 0 0; }
+.corpo ul { padding-left: 18px; }
+.corpo table { margin-top: 10px; border-collapse: collapse; }
+.corpo th, .corpo td { padding: 4px 24px 4px 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--riga); }
+.corpo th { color: var(--tenue); }
+
+.note { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 32px; margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--riga); }
+.note p { margin: 0 0 12px; max-width: 62ch; text-wrap: pretty; }
+
+@media (max-width: 760px) {
+  body { padding: 20px 16px 32px; }
+  h1 { margin-top: 36px; }
+  .intro { font-size: 16px; margin-bottom: 28px; }
+  .piano, .note { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .foglio { padding: 18px 16px 22px; min-height: 0; scroll-margin-top: 12px; }
+  .foglio .risposta { font-size: 18px; }
+  .periodi strong { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .segno { transition: none; } }
