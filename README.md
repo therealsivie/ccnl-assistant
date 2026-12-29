@@ -82,7 +82,7 @@ the file name and the reason if an article would be lost, or if two versions of 
 
 Pay tables often sit in an annex or in a separate document, and change more often than the agreement. [`tabelle.py`](scripts/tabelle.py)
 reads the ones for commerce and domestic work without an LLM. **Each table has its own validity dates**, so an old wage is never a
-candidate. For commerce, code checks that every wage equals the previous one plus the increase written in the agreement: 110 wages, no
+candidate. For commerce, code checks that every wage equals the previous one plus the increase written in the agreement: 100 checks, no
 mismatch, and two totals misprinted in the official PDF.
 
 ## Results
