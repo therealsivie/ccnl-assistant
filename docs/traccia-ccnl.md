@@ -32,7 +32,7 @@ Per ogni contratto, dall'alto verso il basso:
 
 | Fase | Contratti | Dipendenti | Quota del privato | Documenti | PDF completi | Convertiti | Verificati |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Fase 1 — CCNL di settore del privato | 159 | 14.891.131 | 95,6% | 633 | 2 | 1 | 0 |
+| Fase 1 — CCNL di settore del privato | 159 | 14.891.131 | 95,6% | 633 | 30 | 1 | 0 |
 | Fase 2 — Settore pubblico | 26 | 3.272.251 | — | 30 | 0 | 0 | 0 |
 | Fase 3 — Dirigenti del privato | 10 | 118.005 | 0,8% | 45 | 0 | 0 | 0 |
 | Fase 4 — Contratti aziendali nazionali | 39 | 176.105 | 1,1% | 186 | 0 | 0 | 0 |
@@ -47,34 +47,34 @@ Per ogni contratto, dall'alto verso il basso:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | H011 | CCNL per i dipendenti da aziende del Terziario della Distribuzione e dei Servizi | CONFCOMMERCIO IMPRESE PER L'ITALIA | 2.555.539 | 2027-03-31 | 2026-02-03 | 2/2 (1 scansioni) |  |  | conversione provata su tre PDF, da caricare |
 | C011 | CCNL per i dipendenti dalle aziende metalmeccaniche e della installazione di impianti | FEDERMECCANICA; ASSISTAL; CONFINDUSTRIA | 1.743.897 | 2024-06-30 ⚠ | 2021-02-05 | 8/8 (7 scansioni) |  |  |  |
-| H05Y | CCNL per i dipendenti da aziende dei settori Pubblici Esercizi, Ristorazione Collettiva e Commerciale e Turis… | FIPE; LEGACOOP PRODUZIONE E SERVIZI; CONFCOOPERATIVE LAVORO… | 804.596 | 2027-12-31 | 2018-02-08 | 0/8 |  |  |  |
-| I100 | CCNL logistica, trasporto merci e spedizione (personale non dirigente) | AITI; ASSOESPRESSI; ASSOLOGISTICA; FEDESPEDI; FEDIT; FISI;… | 577.472 | 2027-12-31 | 2025-09-25 | 0/1 |  |  |  |
-| H052 | CCNL per i dipendenti da aziende del settore Turismo | FEDERALBERGHI; FAITA FEDERCAMPING; CONFCOMMERCIO IMPRESE PE… | 565.582 | 2027-12-31 | 1999-01-22 | 0/19 |  |  |  |
-| H501 | CCNL sulla disciplina del rapporto di lavoro domestico | FIDALDO (NUOVA COLLABORAZIONE - ASSINDATCOLF - ADLD - ADLC)… | 523.618 | 2028-10-31 | 2025-10-28 | 0/2 |  |  |  |
-| C030 | CCNL Area Meccanica | CONFARTIGIANATO Autoriparazione; CONFARTIGIANATO Metalmecca… | 503.322 | 2026-12-31 | 2024-11-19 | 0/2 |  |  |  |
-| F012 | CCNL per i lavoratori dipendenti delle imprese edili ed affini e delle Cooperative | ANCE; LEGACOOP Produzione e Servizi; CONFCOOPERATIVE Lavoro… | 445.037 | 2028-06-30 | no | 0/4 |  |  |  |
-| T151 | CCNL Cooperative Sociali | AGCI IMPRESE SOCIALI; CONFCOOPERATIVE FEDERSOLIDARIETA'; LE… | 436.913 | 2025-12-31 ⚠ | 2011-12-16 | 0/6 |  |  |  |
-| K511 | CCNL per il personale dipendente da imprese esercenti servizi di pulizia e servizi integrati/multiservizi | AGCI SERVIZI; CONFCOOPERATIVE LAVORO E SERVIZI; LEGACOOP PR… | 403.136 | 2028-12-31 | 2011-05-31 | 0/4 |  |  |  |
-| C018 | CCNL per i lavoratori addetti alla piccola e media industria metalmeccanica ed alla installazione di impianti… | UNIONMECCANICA CONFAPI; CONFAPI | 395.443 | 2024-12-31 ⚠ | 2021-05-26 | 0/3 |  |  |  |
-| V212 | CCNL per la categoria delle Agenzie di somministrazione di lavoro | ASSOLAVORO | 393.211 | 2028-07-20 | 2025-07-21 | 0/1 |  |  |  |
-| H442 | CCNL per i dipendenti degli studi e delle attività professionali | CONFPROFESSIONI | 341.015 | 2027-02-15 | 2024-02-16 | 0/1 |  |  |  |
-| J241 | CCNL per i quadri direttivi e per il personale delle aree professionali dipendenti dalle imprese creditizie,… | ABI | 258.443 | 2028-12-31 | 2025-07-14 | 0/1 |  |  |  |
-| B011 | CCNL per gli addetti dell'industria chimica, chimica-farmaceutica, fibre chimiche e settori abrasivi, lubrifi… | FEDERCHIMICA; FARMINDUSTRIA | 229.797 | 2028-06-30 | 2006-05-10 | 0/23 |  |  |  |
-| E012 | CCNL per l'industria alimentare | ANCIT; ANICAV; ASSICA; ASSITOL; ASSOBIBE; ASSOBIRRA; ASSOLA… | 223.627 | 2027-11-30 | 2020-07-31 | 0/4 |  |  |  |
-| H008 | CCNL della Distribuzione Moderna Organizzata (DMO) | FEDERDISTRIBUZIONE | 189.411 | 2027-03-31 | 2025-09-29 | 0/1 |  |  |  |
-| F015 | CCNL per i lavoratori dipendenti delle imprese artigiane e delle piccole e medie imprese industriali dell'edi… | ANAEPA CONFARTIGIANATO EDILIZIA; CNA COSTRUZIONI; FIAE CASA… | 179.470 | 2028-09-30 | 2025-10-15 | 0/1 |  |  |  |
-| B371 | CCNL per gli addetti all'industria della gomma, cavi elettrici ed affini e all'industria delle materie plasti… | FEDERAZIONE GOMMA E PLASTICA; ASSOCIAZIONE ITALIANA RICOSTR… | 165.681 | 2028-12-31 | 2021-04-12 | 0/9 |  |  |  |
-| D014 | CCNL per le imprese ed i lavoratori del settore Tessile-Abbigliamento-Moda | SMI; CONFINDUSTRIA MODA | 161.564 | 2024-03-31 ⚠ | 2022-01-31 | 0/1 |  |  |  |
-| T011 | CCNL per il personale non medico dipendente degli IRCCS e delle strutture sanitarie ospedaliere iscritte ad A… | ARIS; AIOP | 146.585 | 2018-12-31 ⚠ | 2020-10-08 | 0/1 |  |  |  |
-| H515 | CCNL Area Acconciatura ed Estetica | CONFARTIGIANATO Benessere Acconciatori; CONFARTIGIANATO Ben… | 145.039 | 2026-12-31 | 2011-10-03 | 0/9 |  |  |  |
-| E015 | CCNL Area Alimentazione-Panificazione | CNA Agroalimentare; CONFARTIGIANATO Alimentazione; CASARTIG… | 131.655 | 2026-12-24 ⚠ | 2010-04-27 | 0/11 |  |  |  |
-| V751 | CCNL Area Tessile-Moda e Chimica-Ceramica | CNA Federmoda; CNA Produzione; CNA Artistico e Tradizionale… | 127.708 | 2026-12-31 | 2017-12-14 | 0/5 |  |  |  |
-| K540 | CCNL dei Servizi Ambientali | UTILITALIA; CONFINDUSTRIA CISAMBIENTE; LEGACOOP PRODUZIONE… | 125.920 | 2024-12-31 ⚠ | 2024-07-09 | 0/1 |  |  |  |
-| T141 | CCNL per il personale dipendente dai settori socio assistenziale, socio sanitario ed educativo UNEBA | UNEBA | 124.514 | 2025-12-31 ⚠ | 2020-02-14 | 0/2 |  |  |  |
-| K411 | CCNL per il personale dipendente da imprese esercenti servizi di telecomunicazione | ASSTEL | 117.991 | 2028-12-31 | 2013-02-01 | 0/9 |  |  |  |
-| I022 | CCNL Autoferrotranvieri e Internavigatori (Mobilità - TPL) | AGENS; ANAV; ASSTRA | 113.950 | 2026-12-31 | 1976-07-23 | 0/29 |  |  |  |
-| F051 | CCNL Legno, Sughero, Mobile, Arredamento e Boschivi e Forestali | FEDERLEGNOARREDO | 113.513 | 2025-12-31 ⚠ | 2004-07-21 | 0/21 |  |  |  |
-| HV17 | CCNL vigilanza privata e servizi di sicurezza | ANIVP; ASSIV; UNIV; LEGACOOP PRODUZIONE E SERVIZI; AGCI SER… | 97.097 | 2026-12-31 | 2014-02-28 | 0/6 |  |  |  |
+| H05Y | CCNL per i dipendenti da aziende dei settori Pubblici Esercizi, Ristorazione Collettiva e Commerciale e Turis… | FIPE; LEGACOOP PRODUZIONE E SERVIZI; CONFCOOPERATIVE LAVORO… | 804.596 | 2027-12-31 | 2018-02-08 | 8/8 (7 scansioni) |  |  |  |
+| I100 | CCNL logistica, trasporto merci e spedizione (personale non dirigente) | AITI; ASSOESPRESSI; ASSOLOGISTICA; FEDESPEDI; FEDIT; FISI;… | 577.472 | 2027-12-31 | 2025-09-25 | 1/1 |  |  |  |
+| H052 | CCNL per i dipendenti da aziende del settore Turismo | FEDERALBERGHI; FAITA FEDERCAMPING; CONFCOMMERCIO IMPRESE PE… | 565.582 | 2027-12-31 | 1999-01-22 | 19/19 (10 scansioni) |  |  |  |
+| H501 | CCNL sulla disciplina del rapporto di lavoro domestico | FIDALDO (NUOVA COLLABORAZIONE - ASSINDATCOLF - ADLD - ADLC)… | 523.618 | 2028-10-31 | 2025-10-28 | 2/2 |  |  |  |
+| C030 | CCNL Area Meccanica | CONFARTIGIANATO Autoriparazione; CONFARTIGIANATO Metalmecca… | 503.322 | 2026-12-31 | 2024-11-19 | 2/2 (2 scansioni) |  |  |  |
+| F012 | CCNL per i lavoratori dipendenti delle imprese edili ed affini e delle Cooperative | ANCE; LEGACOOP Produzione e Servizi; CONFCOOPERATIVE Lavoro… | 445.037 | 2028-06-30 | no | 4/4 (4 scansioni) |  |  |  |
+| T151 | CCNL Cooperative Sociali | AGCI IMPRESE SOCIALI; CONFCOOPERATIVE FEDERSOLIDARIETA'; LE… | 436.913 | 2025-12-31 ⚠ | 2011-12-16 | 6/6 (5 scansioni) |  |  |  |
+| K511 | CCNL per il personale dipendente da imprese esercenti servizi di pulizia e servizi integrati/multiservizi | AGCI SERVIZI; CONFCOOPERATIVE LAVORO E SERVIZI; LEGACOOP PR… | 403.136 | 2028-12-31 | 2011-05-31 | 4/4 (2 scansioni) |  |  |  |
+| C018 | CCNL per i lavoratori addetti alla piccola e media industria metalmeccanica ed alla installazione di impianti… | UNIONMECCANICA CONFAPI; CONFAPI | 395.443 | 2024-12-31 ⚠ | 2021-05-26 | 3/3 (3 scansioni) |  |  |  |
+| V212 | CCNL per la categoria delle Agenzie di somministrazione di lavoro | ASSOLAVORO | 393.211 | 2028-07-20 | 2025-07-21 | 1/1 |  |  |  |
+| H442 | CCNL per i dipendenti degli studi e delle attività professionali | CONFPROFESSIONI | 341.015 | 2027-02-15 | 2024-02-16 | 1/1 (1 scansioni) |  |  |  |
+| J241 | CCNL per i quadri direttivi e per il personale delle aree professionali dipendenti dalle imprese creditizie,… | ABI | 258.443 | 2028-12-31 | 2025-07-14 | 1/1 (1 scansioni) |  |  |  |
+| B011 | CCNL per gli addetti dell'industria chimica, chimica-farmaceutica, fibre chimiche e settori abrasivi, lubrifi… | FEDERCHIMICA; FARMINDUSTRIA | 229.797 | 2028-06-30 | 2006-05-10 | 23/23 (15 scansioni) |  |  |  |
+| E012 | CCNL per l'industria alimentare | ANCIT; ANICAV; ASSICA; ASSITOL; ASSOBIBE; ASSOBIRRA; ASSOLA… | 223.627 | 2027-11-30 | 2020-07-31 | 4/4 (3 scansioni) |  |  |  |
+| H008 | CCNL della Distribuzione Moderna Organizzata (DMO) | FEDERDISTRIBUZIONE | 189.411 | 2027-03-31 | 2025-09-29 | 1/1 (1 scansioni) |  |  |  |
+| F015 | CCNL per i lavoratori dipendenti delle imprese artigiane e delle piccole e medie imprese industriali dell'edi… | ANAEPA CONFARTIGIANATO EDILIZIA; CNA COSTRUZIONI; FIAE CASA… | 179.470 | 2028-09-30 | 2025-10-15 | 1/1 (1 scansioni) |  |  |  |
+| B371 | CCNL per gli addetti all'industria della gomma, cavi elettrici ed affini e all'industria delle materie plasti… | FEDERAZIONE GOMMA E PLASTICA; ASSOCIAZIONE ITALIANA RICOSTR… | 165.681 | 2028-12-31 | 2021-04-12 | 9/9 (9 scansioni) |  |  |  |
+| D014 | CCNL per le imprese ed i lavoratori del settore Tessile-Abbigliamento-Moda | SMI; CONFINDUSTRIA MODA | 161.564 | 2024-03-31 ⚠ | 2022-01-31 | 1/1 |  |  |  |
+| T011 | CCNL per il personale non medico dipendente degli IRCCS e delle strutture sanitarie ospedaliere iscritte ad A… | ARIS; AIOP | 146.585 | 2018-12-31 ⚠ | 2020-10-08 | 1/1 (1 scansioni) |  |  |  |
+| H515 | CCNL Area Acconciatura ed Estetica | CONFARTIGIANATO Benessere Acconciatori; CONFARTIGIANATO Ben… | 145.039 | 2026-12-31 | 2011-10-03 | 9/9 (9 scansioni) |  |  |  |
+| E015 | CCNL Area Alimentazione-Panificazione | CNA Agroalimentare; CONFARTIGIANATO Alimentazione; CASARTIG… | 131.655 | 2026-12-24 ⚠ | 2010-04-27 | 11/11 (9 scansioni) |  |  |  |
+| V751 | CCNL Area Tessile-Moda e Chimica-Ceramica | CNA Federmoda; CNA Produzione; CNA Artistico e Tradizionale… | 127.708 | 2026-12-31 | 2017-12-14 | 5/5 (5 scansioni) |  |  |  |
+| K540 | CCNL dei Servizi Ambientali | UTILITALIA; CONFINDUSTRIA CISAMBIENTE; LEGACOOP PRODUZIONE… | 125.920 | 2024-12-31 ⚠ | 2024-07-09 | 1/1 (1 scansioni) |  |  |  |
+| T141 | CCNL per il personale dipendente dai settori socio assistenziale, socio sanitario ed educativo UNEBA | UNEBA | 124.514 | 2025-12-31 ⚠ | 2020-02-14 | 2/2 (1 scansioni) |  |  |  |
+| K411 | CCNL per il personale dipendente da imprese esercenti servizi di telecomunicazione | ASSTEL | 117.991 | 2028-12-31 | 2013-02-01 | 9/9 (8 scansioni) |  |  |  |
+| I022 | CCNL Autoferrotranvieri e Internavigatori (Mobilità - TPL) | AGENS; ANAV; ASSTRA | 113.950 | 2026-12-31 | 1976-07-23 | 29/29 (5 scansioni) |  |  |  |
+| F051 | CCNL Legno, Sughero, Mobile, Arredamento e Boschivi e Forestali | FEDERLEGNOARREDO | 113.513 | 2025-12-31 ⚠ | 2004-07-21 | 21/21 (13 scansioni) |  |  |  |
+| HV17 | CCNL vigilanza privata e servizi di sicurezza | ANIVP; ASSIV; UNIV; LEGACOOP PRODUZIONE E SERVIZI; AGCI SER… | 97.097 | 2026-12-31 | 2014-02-28 | 6/6 (6 scansioni) |  |  |  |
 | I320 | CCNL della mobilità - area contrattuale attività ferroviarie | AGENS; ANCP; CONFCOOPERATIVE LAVORO E SERVIZI; LEGACOOP PRO… | 87.954 | 2026-12-31 | 2012-07-20 | 0/5 |  |  |  |
 | H012 | CCNL per i dipendenti da aziende del terziario della distribuzione e dei servizi | CONFESERCENTI | 80.752 | 2027-03-31 | 2026-02-27 | 0/1 |  |  |  |
 | H121 | CCNL dipendenti delle farmacie private | FEDERFARMA | 79.349 | 2024-08-31 ⚠ | 2009-05-26 | 0/4 |  |  |  |
