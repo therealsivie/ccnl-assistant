@@ -9,7 +9,11 @@ articles cited.
 
 ![A chat about notice periods: each answer quotes the clauses it relies on](docs/demo.png)
 
-> The agreements in [`data/`](data) are **invented**. This is a portfolio project, **not legal advice**.
+It has been measured on four real agreements: data-processing centres, commerce, domestic work and temporary work agencies
+([results](#results)). There is also a [chat demo](#online-demo) that runs on plain PHP hosting.
+
+> The agreements in [`data/`](data) are **invented**; the texts of the real ones are not in this repository. This is a portfolio
+> project, **not legal advice**.
 
 ## Run it
 
@@ -87,19 +91,30 @@ mismatch, and two totals misprinted in the official PDF.
 
 ## Online demo
 
-[`demo/`](demo) is a page for any PHP hosting. In this repository it shows 54 recorded answers on the invented agreement; with the LLM off,
-a new question only finds similar ones. `python scripts/demo.py` rebuilds its data from the stored answers and never calls the LLM.
+[`demo/`](demo) is a chat for any PHP hosting, with one conversation per agreement. It opens on recorded answers, free to browse. A
+visitor can switch the LLM on by pasting their own Anthropic key, which is sent with each question and never stored.
 
-With the real agreements in `data/reali/`, `python scripts/demo.py reali` adds them to the page. The files it writes contain their text, so
-git ignores them: they are only uploaded to the website, where the full texts cannot be downloaded.
+![The demo: a list of agreements on the left, a chat with a quoted article on the right](docs/demo-online.png)
 
-Visitors can switch the LLM on by pasting their own Anthropic key: it is sent with each question and never stored. To pay for them
-instead, copy `demo/llm/configurazione.esempio.php` to `configurazione.php` and add a key: it stays on the server, with daily, monthly and
-per-visitor limits.
+```bash
+php -S 127.0.0.1:8013 -t demo      # try it locally
+python scripts/demo.py             # rebuild the page data, never calls the LLM
+python scripts/demo.py reali       # add the real agreements found in data/reali/
+```
 
-The invented agreement fits in one request. The real ones do not, and the embedding model cannot run on PHP hosting: there the LLM first
-rewrites the question and picks articles from the index by meaning, BM25 adds others, and up to 12 are passed on. BM25 alone missed pay tables
-that the agreement calls by another name. End-to-end answers through this path have not been measured yet. Search, citation checks and calculations are rewritten in PHP; [a test](tests/test_demo_php.py) compares them with the Python ones.
+In this repository the page has only the invented agreement, with 54 recorded answers. The files with the real texts are ignored by git and
+uploaded only to the website, where visitors can open a cited article but not download the full text.
+
+**It searches differently from the app**, because the embedding model cannot run on PHP hosting. The LLM rewrites the question and picks
+articles from the index by meaning, BM25 adds others, and up to 12 are passed on. BM25 alone failed on "minimo tabellare", which one
+agreement calls "paga base nazionale conglobata". Citation checks and calculations are rewritten in PHP, and
+[a test](tests/test_demo_php.py) compares them with the Python ones.
+
+On the [data-processing questions](eval/risultati/demo-ced.md) the demo gave 18 correct answers of 18 and 4 correct refusals of 4, in one run.
+The other three agreements have not been measured through the demo: their recorded answers come from the app.
+
+To pay for the visitors' questions, copy `demo/llm/configurazione.esempio.php` to `configurazione.php` and add a key. It stays on the server,
+with daily, monthly and per-visitor limits.
 
 ## Results
 
@@ -249,7 +264,35 @@ uv run pytest
 Tests use a fake LLM and fake embeddings, so they need no key and no model. Without `TEST_DATABASE_URL` the database tests
 are skipped locally; in CI they always run.
 
-## Next steps
+## To do
 
-LangGraph for multi-step questions, an MCP server to expose the calculations, Airflow for scheduled updates,
-Snowflake as the warehouse, deployment on AWS.
+Updated by hand: new ideas go at the bottom of the right group.
+
+**Understanding the question**
+
+- [ ] Work out the agreement from the question ("I work in retail, how much notice...") instead of asking the user to select it. If the
+      question does not say, ask.
+- [ ] Go beyond matching words, in the demo too: agents that work out what is being asked, split it if needed and route each part to the
+      right agreement, search or calculation.
+- [ ] Remember previous messages in the demo. The app already does.
+
+**Quality**
+
+- [ ] Measure commerce, domestic work and agencies through the demo.
+- [ ] Detect incomplete answers, such as paid leave without the hours that replace abolished holidays.
+- [ ] Get questions written by someone else, to have an independent check.
+
+**Agreements**
+
+- [ ] Load the 2027 pay tables for domestic work: the current ones expire on 31 December 2026.
+- [ ] Load the logistics agreement: it is converted, but some rules apply only to cooperatives or artisans and the answer must say so.
+- [ ] Convert the next agreements in the [tracker](docs/traccia-ccnl.md).
+
+**Release**
+
+- [ ] Publish the demo and check that the hosting lets PHP call the LLM provider.
+
+**Later**
+
+- [ ] MCP server that exposes the calculations.
+- [ ] Scheduled updates with Airflow, Snowflake as the warehouse, deployment on AWS.
