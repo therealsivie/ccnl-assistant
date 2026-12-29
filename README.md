@@ -312,3 +312,7 @@ Updated by hand: new ideas go at the bottom of the right group.
 
 - [ ] MCP server that exposes the calculations.
 - [ ] Scheduled updates with Airflow, Snowflake as the warehouse, deployment on AWS.
+
+## License
+
+[MIT](LICENSE). The Geist font has its own license, the [SIL Open Font License](src/ccnl_assistant/static/fonts/OFL.txt).
