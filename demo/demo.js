@@ -118,7 +118,7 @@ function cerca(c, testo) {
   const simili = classifica(testo, c.domande, (d) => d.domanda, 3);
   const riga = crea("div", "", "risposte-rapide");
   riga.append(...simili.map((d) => bottone(etichetta(c, d), "", () => registrata(c, d))));
-  const come = $("llm").hidden ? "" : " Per farla davvero accendi l'LLM, in alto.";
+  const come = $("accesso").hidden ? "" : " Per farla davvero accendi l'LLM.";
   messaggio(c, "sua", crea("p", `Questa domanda non è tra quelle registrate.${come}${simili.length ? " Le più simili:" : ""}`), riga);
   mostraDa(c, mia);
 }
@@ -211,14 +211,20 @@ function prepara(c) {
   $("contratti").append(li);
 }
 
+// Sta sopra l'elenco dei contratti: sul telefono bisogna prima tornarci
+function mostraChiave() {
+  document.body.classList.remove("in-chat");
+  $("chiave").focus();
+}
+
 function accendi(si) {
   acceso = si;
   $("llm").setAttribute("aria-checked", si);
   $("testo").placeholder = si ? "Scrivi una domanda" : "Cerca tra le domande registrate";
   $("opzioni").hidden = !si;
-  $("invito").hidden = si || $("llm").hidden;
+  $("invito").hidden = si || $("accesso").hidden;
   $("suggerite").classList.toggle("nascoste", si);
-  $("riga-chiave").hidden = !serveChiave;
+  $("riga-chiave").hidden = !si || !serveChiave;
   $("chiave").disabled = !si || !serveChiave;
   if (!si) $("chiave").value = ""; // la chiave vive solo in questo campo: niente cookie né localStorage
 }
@@ -229,15 +235,21 @@ async function controllaLLM() {
     const r = await fetch("llm/chiedi.php");
     const stato = await r.json();
     serveChiave = stato.acceso !== true;
-    $("llm").hidden = !window.isSecureContext || (serveChiave && stato.chiave_personale !== true);
-    $("invito").hidden = acceso || $("llm").hidden;
+    $("accesso").hidden = !window.isSecureContext || (serveChiave && stato.chiave_personale !== true);
+    $("invito").hidden = acceso || $("accesso").hidden;
     if (!serveChiave) $("invito").textContent = "Fai una domanda tua: accendi l'LLM";
   } catch {} // senza PHP restano le risposte registrate
 }
 
 $("llm").onclick = $("invito").onclick = () => {
   accendi(!acceso);
-  if (acceso) $(serveChiave ? "chiave" : "testo").focus();
+  if (acceso) serveChiave ? mostraChiave() : $("testo").focus();
+};
+// Dalla chiave si passa alla domanda
+$("chiave").onkeydown = (e) => {
+  if (e.key !== "Enter") return;
+  document.body.classList.add("in-chat");
+  $("testo").focus();
 };
 $("indietro").onclick = () => document.body.classList.remove("in-chat");
 $("chiudi").onclick = () => $("tutte").close();
@@ -245,6 +257,7 @@ $("modulo").onsubmit = (e) => {
   e.preventDefault();
   const testo = $("testo").value.trim();
   if (testo.length < 3 || $("invia").disabled) return;
+  if (acceso && serveChiave && !$("chiave").value.trim()) return mostraChiave();
   $("testo").value = "";
   acceso ? chiedi(aperto, testo) : cerca(aperto, testo);
 };
