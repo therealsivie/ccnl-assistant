@@ -1,0 +1,9 @@
+/* Quello che la demo online non ha: la scelta del giorno e la nuova chat. Il resto è in stile.css, uguale a demo/demo.css */
+.elenco h1 { padding-top: 20px; }
+.versioni { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--tenue); }
+.versioni button { padding: 0; background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; }
+.versioni button[aria-pressed="true"] { color: var(--testo); text-decoration: none; }
+.giorno-scelto label { display: block; font-size: 13px; color: var(--tenue); }
+.giorno-scelto input { padding: 4px 8px; background: var(--fondo); border: 1px solid var(--riga); border-radius: 6px; }
+.errore { color: var(--accento); }
+@media (max-width: 760px) { .giorno-scelto label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

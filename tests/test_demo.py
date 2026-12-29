@@ -42,3 +42,9 @@ def test_le_risposte_salvate_dalla_demo_ritrovano_gli_articoli(tmp_path, monkeyp
     (tmp_path / "demo-prova.json").write_text(json.dumps([salvata]), encoding="utf-8")
     risposta = demo.risposte_della_demo("prova", chunk)["Vale?", "2026-06-15"]
     assert risposta.testo == "Sì." and risposta.fonti[0].articolo.id == chunk[0].id
+
+
+def test_l_app_e_la_demo_hanno_la_stessa_grafica():
+    # Due copie, perché si pubblicano in posti diversi: chi ne cambia una deve cambiare anche l'altra
+    demo_css, app_css = Path("demo/demo.css"), Path("src/ccnl_assistant/static/stile.css")
+    assert demo_css.read_bytes() == app_css.read_bytes()

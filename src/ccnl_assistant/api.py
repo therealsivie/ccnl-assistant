@@ -10,7 +10,7 @@ from typing import Annotated
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from ccnl_assistant.assistant import Fonte, Scambio, rispondi
@@ -19,7 +19,7 @@ from ccnl_assistant.db import Versione, connetti, versioni
 from ccnl_assistant.embeddings import Embedder, EmbedderE5
 from ccnl_assistant.llm import LLM, ErroreLLM, crea_llm
 
-PAGINA = Path(__file__).parent / "static" / "index.html"
+PAGINA = Path(__file__).parent / "static"
 log = logging.getLogger("uvicorn.error")
 
 
@@ -133,6 +133,5 @@ def salute() -> dict[str, str]:
     return {"stato": "ok"}
 
 
-@app.get("/", include_in_schema=False)
-def pagina() -> FileResponse:
-    return FileResponse(PAGINA)
+# Per ultima: risponde a tutti gli indirizzi non definiti sopra
+app.mount("/", StaticFiles(directory=PAGINA, html=True))

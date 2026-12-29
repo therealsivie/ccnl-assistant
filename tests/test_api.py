@@ -73,3 +73,6 @@ def test_versioni(client):
 
 def test_pagina(client):
     assert "Assistente CCNL" in client.get("/").text
+    for nome in ("stile.css", "app.css", "app.js", "fonts/Geist-Regular.woff2"):
+        assert client.get(f"/{nome}").status_code == 200
+    assert client.get("/../api.py").status_code == 404

@@ -7,7 +7,7 @@ date, and it answers from the version in force on that day.
 Example: the meal voucher is worth 8 euros today and was worth 7 in 2023. Same question, two dates, two different
 articles cited.
 
-![A chat about notice periods: each answer quotes the clauses it relies on](docs/demo.png)
+![A chat about meal vouchers and notice periods: each answer quotes the clauses it relies on](docs/demo.png)
 
 It has been measured on four real agreements: data-processing centres, commerce, domestic work and temporary work agencies
 ([results](#results)). **[Try the chat demo](https://www.leonardosivieri.it/ccnl/)** (in Italian): recorded answers need no key. [How it differs from the app](#online-demo).
