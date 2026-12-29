@@ -6,6 +6,7 @@ Serie "calcoli": giorni, ratei, preavvisi e decorrenze.
 Serie "parlato": parole di tutti i giorni, scritte prima di correggere la fusione delle ricerche.
 Serie "ced": domande su un CCNL reale, che va prima scaricato (docs/ccnl-reali.md).
 Per un altro contratto basta aggiungere eval/domande-<nome>.jsonl.
+Le risposte dell'LLM si riusano finché contratto, domanda, istruzioni e modello non cambiano: --da-capo le richiede.
 I risultati finiscono in eval/risultati/, con le singole risposte da rileggere a mano.
 """
 
@@ -23,11 +24,13 @@ from ccnl_assistant.config import Impostazioni
 from ccnl_assistant.db import connetti
 from ccnl_assistant.embeddings import MODELLO, Embedder, EmbedderE5
 from ccnl_assistant.llm import LLM, crea_llm
+from ccnl_assistant.memoria import LLMConMemoria
 from ccnl_assistant.metrics import Caso, Esito, id_articolo, leggi_casi, recall_at_k, riepilogo
 from ccnl_assistant.retrieval import Metodo, cerca
 
 DOMANDE = Path("eval")
 RISULTATI = Path("eval/risultati")
+MEMORIA = Path("data/reali/memoria")  # fuori dal repo: le risposte citano i contratti reali
 VALORI_K = (1, 3, 5, 8)  # 8 è quanti ne riceve l'LLM
 
 
@@ -118,6 +121,7 @@ def main() -> None:
         choices=sorted(f.stem.removeprefix("domande-") for f in DOMANDE.glob("domande-*.jsonl")),
         help="un file eval/domande-<serie>.jsonl; senza, usa le 30 domande principali",
     )
+    parser.add_argument("--da-capo", action="store_true", help="paga di nuovo tutte le risposte, senza memoria")
     argomenti = parser.parse_args()
     cosa, suffisso = argomenti.cosa, f"-{argomenti.serie}" if argomenti.serie else ""
 
@@ -127,7 +131,14 @@ def main() -> None:
         if cosa == "ricerca":
             testo = valuta_ricerca(conn, embedder, casi)
         else:
-            testo = valuta_risposte(conn, embedder, crea_llm(impostazioni), impostazioni.llm_modello, casi)
+            i = impostazioni
+            llm = crea_llm(i)
+            if not argomenti.da_capo:
+                modello = f"{i.llm_provider} {i.llm_base_url} {i.llm_modello} {i.llm_impegno}"
+                llm = LLMConMemoria(llm, modello, MEMORIA)
+            testo = valuta_risposte(conn, embedder, llm, i.llm_modello, casi)
+            if isinstance(llm, LLMConMemoria):
+                print(f"Risposte pagate: {llm.pagate}, riusate: {llm.riusate}\n")
     RISULTATI.mkdir(parents=True, exist_ok=True)
     (RISULTATI / f"{cosa}{suffisso}.md").write_text(testo, encoding="utf-8", newline="\n")
     print(testo)
