@@ -31,6 +31,14 @@ type RigaPagina = str | Tabella
 
 
 def leggi_pdf(file: Path) -> list[Riga]:
+    """Le righe del PDF nell'ordine in cui si leggono sulla pagina."""
+    pagine = _leggi_tutte(file)
+    if sum(len(r) if isinstance(r, str) else MIN_CARATTERI for p in pagine for r in p) < MIN_CARATTERI * len(pagine):
+        raise ValueError(f"{file.name}: quasi nessun testo, sembra una scansione. Serve prima un OCR")
+    return ricuci_parole(unisci_tabelle_spezzate(pulisci_pagine(pagine)))
+
+
+def _leggi_tutte(file: Path) -> list[list[RigaPagina]]:
     """Legge secondo la posizione sulla pagina: l'ordine interno del PDF può essere diverso."""
     with pdfplumber.open(file) as pdf:
         quante = len(pdf.pages)
@@ -41,10 +49,7 @@ def leggi_pdf(file: Path) -> list[Riga]:
     else:
         with ProcessPoolExecutor(min(4, len(blocchi))) as gruppo:
             gruppi = list(gruppo.map(_leggi_pagine, *zip(*blocchi, strict=True)))
-    pagine = [p for g in gruppi for p in g]
-    if sum(len(r) if isinstance(r, str) else MIN_CARATTERI for p in pagine for r in p) < MIN_CARATTERI * len(pagine):
-        raise ValueError(f"{file.name}: quasi nessun testo, sembra una scansione. Serve prima un OCR")
-    return unisci_tabelle_spezzate(pulisci_pagine(pagine))
+    return [p for g in gruppi for p in g]
 
 
 def leggi_allineate(file: Path, pagine: Sequence[int]) -> str:
@@ -55,7 +60,36 @@ def leggi_allineate(file: Path, pagine: Sequence[int]) -> str:
 
 def _leggi_pagine(file: Path, da: int, a: int) -> list[list[RigaPagina]]:
     with pdfplumber.open(file, pages=list(range(da + 1, a + 1))) as pdf:
-        return [[r for colonna in _colonne(p) for r in _leggi_pagina(colonna)] for p in pdf.pages]
+        pagine = []
+        for p in pdf.pages:
+            pagine.append([r for colonna in _colonne(_senza_rimandi(p)) for r in _leggi_pagina(colonna)])
+            p.close()  # altrimenti pdfplumber tiene in memoria tutte le pagine già lette
+        return pagine
+
+
+def _senza_rimandi(pagina: Page) -> Page:
+    """Toglie i numerini che rimandano alle note: incollati al testo cambierebbero i numeri ("2019" + nota 23)."""
+    rimandi: set[tuple[float, float]] = set()
+    parola = ""  # le lettere attaccate prima del carattere in esame
+    base = None  # l'ultimo carattere di misura normale
+    fine = 0.0  # dove finisce il carattere precedente, anche se è un numerino: "23" sono due cifre
+    for c in pagina.chars:
+        attaccato, fine = -1 < c["x0"] - fine < 2, c["x1"]
+        if (
+            base
+            and attaccato
+            and c["text"].isdigit()
+            and c["size"] < 0.75 * base["size"]
+            and base["top"] - 2 < c["top"] < c["bottom"] < base["bottom"] - 1
+            and parola.lower() not in {"m", "cm", "km", "mm"}  # metri quadri, non una nota
+        ):
+            rimandi.add((c["x0"], c["top"]))
+            continue
+        parola = "" if not c["text"].strip() else (parola if attaccato else "") + c["text"]
+        base = c if c["text"].strip() else None
+    if not rimandi:
+        return pagina
+    return pagina.filter(lambda o: o["object_type"] != "char" or (o["x0"], o["top"]) not in rimandi)
 
 
 def _colonne(pagina: Page) -> list[Page]:
@@ -152,17 +186,94 @@ def pulisci_pagine(pagine: Sequence[Sequence[RigaPagina]]) -> list[Riga]:
     scarti = Counter(int(r) - n for n, r in ai_bordi if r.strip().isdecimal())
     scarto = scarti.most_common(1)[0][0] if scarti else 0
 
+    di_capitolo = _intestazioni_di_capitolo(pagine)
     risultato = []
     for numero, (pagina, bordo) in enumerate(zip(pagine, bordi, strict=True), start=1):
         for i, r in enumerate(pagina):
+            if i == 0 and numero in di_capitolo:
+                continue
             if not isinstance(r, str):
-                risultato.append(Riga(" ".join(c for riga in r for c in riga if c), numero, r))
+                risultato.append(_riga_tabella(compatta_colonne(r), numero))
                 continue
             ripetuta = i in bordo and ripetute[_chiave(r)] >= minimo
             numero_di_pagina = not r.strip().isdecimal() or int(r) - numero == scarto
             if not (ripetuta and numero_di_pagina) and not VOCE_INDICE.search(r):
                 risultato.append(Riga(" ".join(r.split()), numero))
     return risultato
+
+
+def _intestazioni_di_capitolo(pagine: Sequence[Sequence[RigaPagina]]) -> set[int]:
+    """Le pagine che iniziano con il nome del capitolo: la stessa prima riga su almeno 3 pagine vicine.
+
+    Solo la prima riga: in fondo alla pagina si ripetono anche frasi vere del contratto.
+    """
+    prime: dict[str, list[int]] = {}
+    for numero, pagina in enumerate(pagine, start=1):
+        if pagina and isinstance(r := pagina[0], str) and len(r) > 5 and not INIZIO_ARTICOLO.match(r):
+            prime.setdefault(" ".join(r.split()), []).append(numero)
+    trovate: set[int] = set()
+    for numeri in prime.values():
+        vicine: list[int] = []
+        for n in [*numeri, 10**9]:  # l'ultimo chiude l'ultimo gruppo
+            if vicine and n - vicine[-1] > 2:  # 2: può stare solo sulle pagine pari o solo sulle dispari
+                trovate.update(vicine if len(vicine) >= 3 else [])
+                vicine = []
+            vicine.append(n)
+    return trovate
+
+
+def ricuci_parole(righe: Sequence[Riga]) -> list[Riga]:
+    """Riporta intere le parole spezzate a fine riga ("indi-" / "cati"), sulla riga dove iniziano."""
+    note = Counter(p.lower() for r in righe for p in re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", r.testo))
+    risultato: list[Riga] = []
+    for r in righe:
+        if r.tabella:  # nelle celle gli a capo sono già diventati spazi
+            celle = tuple(tuple(_ricuci_cella(c, note) for c in riga) for riga in r.tabella)
+            risultato.append(_riga_tabella(celle, r.pagina))
+            continue
+        prima = risultato[-1] if risultato else None
+        inizio = re.search(r"([^\W\d_]+)-$", prima.testo) if prima and not prima.tabella else None
+        fine = re.match(r"([^\W\d_]+)(\S*)\s*", r.testo) if inizio else None
+        if prima and inizio and fine and (unita := _unita(inizio[1], fine[1], note)):
+            risultato[-1] = Riga(prima.testo[: inizio.start()] + unita + fine[2], prima.pagina)
+            r = Riga(r.testo[fine.end() :], r.pagina)
+            if not r.testo:
+                continue
+        risultato.append(r)
+    return risultato
+
+
+def _ricuci_cella(cella: str, note: Counter[str]) -> str:
+    return re.sub(r"([^\W\d_]+)- ([^\W\d_]+)", lambda m: _unita(m[1], m[2], note) or m[0], cella)
+
+
+def _unita(inizio: str, fine: str, note: Counter[str]) -> str | None:
+    """La parola intera, o None se il trattino non spezzava una parola.
+
+    Il trattino resta se nel documento la parola si scrive così ("tecnico-pratica").
+    """
+    intera, composta = note[(inizio + fine).lower()], note[f"{inizio}-{fine}".lower()]
+    if not intera and not composta and (not fine[0].islower() or fine in {"e", "ed", "o"}):  # "pre- e post-"
+        return None
+    return f"{inizio}-{fine}" if composta > intera else inizio + fine
+
+
+def _riga_tabella(celle: Tabella, pagina: int) -> Riga:
+    return Riga(" ".join(c for riga in celle for c in riga if c), pagina, celle)
+
+
+def compatta_colonne(celle: Tabella) -> Tabella:
+    """Unisce due colonne vicine se nessuna riga le usa entrambe.
+
+    Con le celle unite nel PDF, il valore può finire una colonna più in là della sua intestazione.
+    """
+    colonne: list[list[str]] = []
+    for nuova in zip(*celle, strict=True):
+        if colonne and not any(a and b for a, b in zip(colonne[-1], nuova, strict=True)):
+            colonne[-1] = [a or b for a, b in zip(colonne[-1], nuova, strict=True)]
+        else:
+            colonne.append(list(nuova))
+    return tuple(zip(*colonne, strict=True)) if len(colonne) > 1 else celle
 
 
 def _chiave(riga: str) -> str:

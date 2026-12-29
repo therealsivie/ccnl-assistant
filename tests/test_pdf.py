@@ -2,7 +2,16 @@ from pathlib import Path
 
 import pytest
 
-from ccnl_assistant.pdf import Riga, leggi_pdf, pulisci_pagine, tabella_markdown, unisci_righe, unisci_tabelle_spezzate
+from ccnl_assistant.pdf import (
+    Riga,
+    compatta_colonne,
+    leggi_pdf,
+    pulisci_pagine,
+    ricuci_parole,
+    tabella_markdown,
+    unisci_righe,
+    unisci_tabelle_spezzate,
+)
 
 
 def scrivi_pdf(file: Path, contenuti: list[str]) -> Path:
@@ -66,6 +75,18 @@ def test_due_colonne(tmp_path):
     assert testi == [f"sinistra numero {n}" for n in range(25)] + [f"destra numero {n}" for n in range(25)]
 
 
+def test_toglie_i_rimandi_alle_note(tmp_path):
+    def piccolo(testo: str, x: float, y: float) -> str:
+        return f"BT /F1 6 Tf {x} {y} Td ({testo}) Tj ET"
+
+    # In Helvetica a 11 punti "scade nel 2019" finisce a 124,6, "superficie in m" a 120,9
+    contenuto = [scritta(FRASE, 50, 740), scritta(FRASE, 50, 720), scritta(FRASE, 50, 700)]
+    contenuto += [scritta("scade nel 2019", 50, 680), piccolo("23", 124.6, 685)]
+    contenuto += [scritta("superficie in m", 50, 660), piccolo("2", 120.9, 665)]
+    righe = leggi_pdf(scrivi_pdf(tmp_path / "a.pdf", ["\n".join(contenuto)]))
+    assert [r.testo for r in righe[3:]] == ["scade nel 2019", "superficie in m2"]
+
+
 def test_una_scansione_si_ferma(tmp_path):
     with pytest.raises(ValueError, match="scansione"):
         leggi_pdf(scrivi_pdf(tmp_path / "a.pdf", [""]))
@@ -91,3 +112,45 @@ def test_una_tabella_su_due_pagine_torna_una_sola():
 def test_unisci_righe():
     righe = ["Una riga lunga che continua", "sotto.", "- primo punto", "- secondo punto"]
     assert unisci_righe(righe, 25) == "Una riga lunga che continua sotto.\n- primo punto\n- secondo punto"
+
+
+def test_toglie_le_intestazioni_che_cambiano_con_il_capitolo():
+    corpo = ["frase che continua da pagina a pagina", "altra frase", "terza", "quarta", "quinta", "sesta", "settima"]
+    pagine = [[f"testo della pagina {'i' * (n + 1)}", *corpo[n % 3 :]] for n in range(20)]
+    for n in (4, 6, 8):  # solo sulle pagine dispari
+        pagine[n].insert(0, "Sezione quarta - Rapporto di lavoro")
+    pagine[15].insert(0, "Dichiarazione a verbale")
+    testi = [r.testo for r in pulisci_pagine(pagine)]
+    assert "Sezione quarta - Rapporto di lavoro" not in testi
+    assert "Dichiarazione a verbale" in testi
+    assert all(f"testo della pagina {'i' * (n + 1)}" in testi for n in range(20))
+
+
+@pytest.mark.parametrize(
+    ("prima", "dopo", "attese"),
+    [
+        ("I giorni indi-", "cati nel comma", ["I giorni indicati", "nel comma"]),
+        ("durata del con-", "tratto.", ["durata del contratto."]),
+        ("corsi tecnico-", "pratici di base", ["corsi tecnico-pratici", "di base"]),
+        ("IMPRE-", "SE DEL SETTORE", ["IMPRESE", "DEL SETTORE"]),
+        ("firmato da Cgil-", "Cisl e altri", ["firmato da Cgil-", "Cisl e altri"]),
+        ("vedi pag. 12-", "13 del testo", ["vedi pag. 12-", "13 del testo"]),
+    ],
+)
+def test_ricuce_le_parole_spezzate(prima, dopo, attese):
+    righe = [Riga("Alle imprese i corsi tecnico-pratici", 1), Riga(prima, 1), Riga(dopo, 2)]
+    assert [r.testo for r in ricuci_parole(righe)[1:]] == attese
+
+
+def test_ricuce_anche_nelle_celle():
+    celle = (("tra- smissione dei dati", "corsi pre- e post-lavoro"), ("Ricerca- Sviluppo", "9"))
+    (riga,) = ricuci_parole([Riga("", 1, celle)])
+    assert riga.tabella == (("trasmissione dei dati", "corsi pre- e post-lavoro"), ("Ricerca- Sviluppo", "9"))
+    assert riga.testo.startswith("trasmissione dei dati")
+
+
+def test_compatta_le_colonne_sfasate():
+    sfasata = (("", "Liv.", "2024", "", "2025"), ("Quadro", "", "", "52", "60"), ("", "I", "", "46", "54"))
+    assert compatta_colonne(sfasata) == (("Liv.", "2024", "2025"), ("Quadro", "52", "60"), ("I", "46", "54"))
+    crocette = (("", "Sì", "No"), ("Ferie", "X", ""), ("Permessi", "", "X"))  # qui la posizione conta
+    assert compatta_colonne(crocette) == crocette
