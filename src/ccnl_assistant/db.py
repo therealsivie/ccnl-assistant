@@ -98,6 +98,14 @@ class Versione:
 def versioni(conn: psycopg.Connection) -> list[Versione]:
     """I contratti presenti nel database con i loro periodi di validità, dal più vecchio."""
     with conn.cursor(row_factory=class_row(Versione)) as cur:
-        return cur.execute(
+        periodi = cur.execute(
             "SELECT DISTINCT ccnl, nome, valido_dal, valido_al FROM chunk ORDER BY ccnl, valido_dal"
         ).fetchall()
+
+    # Una tabella delle paghe dura meno del suo contratto: un periodo compreso in un altro non è una versione
+    def compreso(v: Versione) -> bool:
+        return any(
+            a != v and a.ccnl == v.ccnl and a.valido_dal <= v.valido_dal and v.valido_al <= a.valido_al for a in periodi
+        )
+
+    return [v for v in periodi if not compreso(v)]

@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 
+from ccnl_assistant.db import versioni
 from ccnl_assistant.load import carica, leggi_cartella
 from ccnl_assistant.retrieval import cerca
 
@@ -62,6 +63,7 @@ def test_una_tabella_puo_valere_meno_del_contratto(conn, embedder, tmp_path):
     def in_vigore(giorno):
         return {c.id for c in cerca(conn, embedder, ["minimi livello B ferie"], "colf", giorno)}
 
+    assert [(v.valido_dal.year, v.valido_al.year) for v in versioni(conn)] == [(2025, 2027)]  # le tabelle non contano
     ferie = "colf:art-1@2025-01-01"
     assert in_vigore(date(2025, 12, 31)) == {ferie, "colf:tabella-a@2025-01-01"}
     assert in_vigore(date(2026, 1, 1)) == {ferie, "colf:tabella-b@2026-01-01"}
