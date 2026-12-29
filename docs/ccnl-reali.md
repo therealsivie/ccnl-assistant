@@ -28,6 +28,9 @@ Gli allegati non sono inclusi.
 
 ## Un altro contratto
 
+L'elenco di tutti i contratti, con lo stato di avanzamento, è in [traccia-ccnl.md](traccia-ccnl.md). I primi due passi si
+possono fare con `uv run python scripts/traccia.py scarica <codice CNEL>`.
+
 1. Apri l'[archivio contratti del CNEL](https://www.cnel.it/archivio-contratti/entra-nell-archivio), scegli la
    sezione del settore privato o pubblico e cerca il contratto. Se riusi i testi, il CNEL chiede di citare la fonte.
 2. Scarica sia il testo in vigore sia quello precedente. Spesso un rinnovo contiene solo le modifiche: per avere
