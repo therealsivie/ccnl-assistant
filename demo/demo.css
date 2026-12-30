@@ -22,6 +22,9 @@ h1, h2, h3 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 .elenco { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: var(--foglio); border-right: 1px solid var(--riga); }
 .casa { padding: 18px 20px 0; font-size: 13px; }
 .elenco h1 { padding: 14px 20px 18px; font-size: 30px; line-height: 1.1; letter-spacing: -0.03em; }
+.codice { align-self: flex-start; margin: 0 20px 18px; padding: 6px 14px; border: 1px solid var(--testo); border-radius: 16px; text-decoration: none; }
+.chat .codice { display: none; } /* serve sul telefono, dove la pagina si apre sulla chat */
+.codice:hover { background: var(--testo); color: var(--fondo); }
 .accesso { padding: 0 20px 18px; }
 .accesso label { display: block; margin: 10px 0 4px; font-size: 13px; color: var(--tenue); }
 .accesso input { width: 100%; padding: 8px 10px; background: var(--fondo); border: 1px solid var(--riga); border-radius: 6px; }
@@ -103,6 +106,7 @@ dialog li button:hover { background: var(--fondo); }
   .chat, .in-chat .elenco { display: none; }
   .in-chat .chat { display: flex; }
   #indietro { display: block; }
+  .chat .codice { display: block; align-self: center; margin: 0; padding: 4px 12px; font-size: 14px; }
   input { font-size: 16px; } /* sotto i 16px iOS ingrandisce la pagina */
   .chat > header { padding: 9px 14px; }
   .messaggi { padding: 14px 12px 18px; }
