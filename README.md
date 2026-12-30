@@ -306,7 +306,7 @@ Updated by hand: new ideas go at the bottom of the right group.
 **Release**
 
 - [x] Publish the demo and check that the hosting lets PHP call the LLM provider.
-- [ ] Add the project to the portfolio pages, in Italian and English.
+- [x] Add the project to the portfolio pages, in Italian and English.
 
 **Later**
 
