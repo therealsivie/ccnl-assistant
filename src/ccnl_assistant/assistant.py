@@ -92,6 +92,31 @@ def passaggio_presente(passaggio: str, testo: str) -> bool:
     return bool(pezzi) and all(parole(p) in parole(testo) for p in pezzi)
 
 
+def parola_corretta(copiata: str, vera: str) -> bool:
+    """Vero se cambia solo la vocale finale ("prestate" per "prestato"). Mai per numeri o parole corte."""
+    radici = [re.sub(r"[aeiouàèéìòù]+$", "", p) for p in (copiata, vera)]
+    return copiata.isalpha() and vera.isalpha() and len(radici[0]) > 4 and radici[0] == radici[1]
+
+
+def ritrova(passaggio: str, testo: str) -> str | None:
+    """Il passaggio come sta nel contratto, o None se non c'è.
+
+    Copiando, l'LLM a volte corregge un errore di grammatica del contratto. Si accetta una sola parola diversa nella
+    vocale finale, in una frase di almeno 12 parole, e si mostra il testo vero, non quello copiato.
+    """
+    if passaggio_presente(passaggio, testo):
+        return passaggio
+    copiate = re.findall(r"\w+", passaggio.lower())
+    vere = [(m.group().lower(), m.start(), m.end()) for m in re.finditer(r"\w+", testo)]
+    if len(copiate) < 12:
+        return None
+    for i in range(len(vere) - len(copiate) + 1):
+        diverse = [(c, v[0]) for c, v in zip(copiate, vere[i:], strict=False) if c != v[0]]
+        if len(diverse) == 1 and parola_corretta(*diverse[0]):
+            return testo[vere[i][1] : vere[i + len(copiate) - 1][2]]
+    return None
+
+
 def verifica(esito: RispostaLLM, trovati: Sequence[Chunk]) -> tuple[Fonte, ...] | None:
     """Le fonti verificate, o None se anche una sola non regge.
 
@@ -102,9 +127,10 @@ def verifica(esito: RispostaLLM, trovati: Sequence[Chunk]) -> tuple[Fonte, ...] 
     passaggi: dict[str, list[str]] = {}
     for citazione in esito.citazioni:
         articolo = per_id.get(citazione.articolo)
-        if articolo is None or not passaggio_presente(citazione.passaggio, articolo.testo_da_indicizzare()):
+        passaggio = ritrova(citazione.passaggio, articolo.testo_da_indicizzare()) if articolo else None
+        if articolo is None or passaggio is None:
             return None
-        passaggi.setdefault(articolo.id, []).append(citazione.passaggio)
+        passaggi.setdefault(articolo.id, []).append(passaggio)
     if esito.calcolo:
         testo = "\n".join(per_id[id_].testo for id_ in passaggi)
         if not all(compare(n, testo) for n in numeri_dal_contratto(esito.calcolo)):

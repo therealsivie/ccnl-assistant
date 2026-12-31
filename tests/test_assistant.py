@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from conftest import LLMFinto
 
-from ccnl_assistant.assistant import NON_LO_SO, Scambio, componi_ricerca, passaggio_presente, rispondi
+from ccnl_assistant.assistant import NON_LO_SO, Scambio, componi_ricerca, passaggio_presente, rispondi, ritrova
 from ccnl_assistant.calcoli import Decorrenza, ImportoNelTempo, PreavvisoRidotto
 
 CCNL = "servizi-digitali"
@@ -60,6 +60,20 @@ def test_passaggio_presente():
     assert not passaggio_presente("Il preavviso ... è raddoppiato", testo)
     assert not passaggio_presente("preavviso è di 3", testo)  # niente parole a metà
     assert not passaggio_presente("...", testo)
+
+
+def test_un_errore_di_grammatica_corretto_non_fa_scartare_la_citazione():
+    testo = (
+        "Art. 1\nLe ore di lavoro prestato nei giorni festivi sono pagate con la maggiorazione del 30%, salvo accordi."
+    )
+    vera = testo.split("\n")[1][:-1]
+    assert ritrova(vera, testo) == vera
+    # Si mostra il testo del contratto, errore compreso
+    assert ritrova(vera.replace("prestato", "prestate"), testo) == vera
+    assert ritrova(vera.replace("prestato", "prestate").replace("pagate", "pagato"), testo) is None
+    assert ritrova(vera.replace("30", "50"), testo) is None
+    assert ritrova(vera.replace("festivi", "feriali"), testo) is None
+    assert ritrova("lavoro prestate nei giorni festivi", testo) is None  # troppo corta per essere sicuri
 
 
 def test_il_calcolo_sostituisce_il_testo_dell_llm(conn, embedder):

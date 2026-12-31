@@ -30,6 +30,48 @@ function passaggio_presente(string $passaggio, string $testo): bool
     return count($pezzi) > 0;
 }
 
+/** Vero se cambia solo la vocale finale ("prestate" per "prestato"). Mai per numeri o parole corte. */
+function parola_corretta(string $copiata, string $vera): bool
+{
+    $radice = fn($p) => preg_replace('/[aeiouàèéìòù]+$/Du', '', $p);
+    return preg_match('/^\p{L}+$/Du', $copiata) && preg_match('/^\p{L}+$/Du', $vera)
+        && mb_strlen($radice($copiata), 'UTF-8') > 4 && $radice($copiata) === $radice($vera);
+}
+
+/**
+ * Il passaggio come sta nel contratto, o null se non c'è.
+ * Copiando, l'LLM a volte corregge un errore di grammatica del contratto. Si accetta una sola parola diversa nella
+ * vocale finale, in una frase di almeno 12 parole, e si mostra il testo vero, non quello copiato.
+ */
+function ritrova(string $passaggio, string $testo): ?string
+{
+    if (passaggio_presente($passaggio, $testo)) {
+        return $passaggio;
+    }
+    $copiate = explode(' ', trim(parole($passaggio)));
+    $quante = count($copiate);
+    if ($quante < 12) {
+        return null;
+    }
+    preg_match_all('/[\p{L}\p{N}_]+/u', $testo, $trovate, PREG_OFFSET_CAPTURE);
+    $vere = array_map(fn($t) => mb_strtolower($t[0], 'UTF-8'), $trovate[0]);
+    for ($i = 0; $i + $quante <= count($vere); $i++) {
+        $diversa = null;
+        for ($n = 0; $n < $quante; $n++) {
+            if ($copiate[$n] === $vere[$i + $n]) {
+                continue;
+            }
+            if ($diversa !== null || !parola_corretta($copiate[$n], $vere[$i + $n])) {
+                continue 2;
+            }
+            $diversa = $n;
+        }
+        [$ultima, $dove] = $trovate[0][$i + $quante - 1];
+        return substr($testo, $trovate[0][$i][1], $dove + strlen($ultima) - $trovate[0][$i][1]);
+    }
+    return null;
+}
+
 /** Da 0 a 999, come nei contratti: 26 -> "ventisei". */
 function in_lettere(int $n): string
 {
@@ -104,10 +146,11 @@ function verifica(object $esito, array $articoli): ?array
     $passaggi = [];
     foreach ($esito->citazioni as $citazione) {
         $articolo = $articoli[$citazione->articolo] ?? null;
-        if ($articolo === null || !passaggio_presente($citazione->passaggio, $articolo->indice)) {
+        $passaggio = $articolo === null ? null : ritrova($citazione->passaggio, $articolo->indice);
+        if ($passaggio === null) {
             return null;
         }
-        $passaggi[$citazione->articolo][] = $citazione->passaggio;
+        $passaggi[$citazione->articolo][] = $passaggio;
     }
     if ($esito->calcolo) {
         $testo = implode("\n", array_map(fn($id) => $articoli[$id]->testo, array_keys($passaggi)));
