@@ -9,6 +9,7 @@ import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from typing import Any
 
 import httpx2
 
@@ -17,10 +18,19 @@ from ccnl_assistant.evaluation import DOMANDE, RISULTATI, articolo, contratto
 from ccnl_assistant.metrics import Caso, Esito, id_articolo, leggi_casi, riepilogo
 from demo import CARTELLA_REALI
 
+# La pagina si apre sul CED con questa risposta già in vista: lì ogni domanda arriva dopo un'altra
+APERTURA = (
+    "Quanto vale il ticket restaurant?",
+    "Il ticket restaurant, come indennità sostitutiva del servizio mensa, è pari a 8,00 euro giornalieri per le "
+    "aziende con più di 10 dipendenti che non hanno attivato il servizio mensa.",
+)
 
-def chiedi(indirizzo: str, ccnl: str, chiave: str, caso: Caso) -> dict[str, object]:
+
+def chiedi(indirizzo: str, ccnl: str, chiave: str, caso: Caso) -> dict[str, Any]:
     # La data è il giorno in cui si fa la domanda: a quale periodo si riferisce lo deve capire la demo
-    corpo = {"contratto": ccnl, "domanda": caso.domanda, "data": str(caso.data), "chiave": chiave}
+    corpo: dict[str, Any] = {"contratto": ccnl, "domanda": caso.domanda, "data": str(caso.data), "chiave": chiave}
+    precedenti = caso.precedenti or ((APERTURA,) if ccnl == "ced" else ())
+    corpo["precedenti"] = [{"domanda": d, "risposta": r} for d, r in precedenti]
     risposta = httpx2.post(f"{indirizzo}/llm/chiedi.php", json=corpo, timeout=110).json()
     return {"domanda": caso.domanda, "chiesta": str(caso.data), **risposta}
 

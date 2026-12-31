@@ -85,6 +85,15 @@ def casi() -> Iterator[tuple[dict[str, Any], date]]:
     pasto = TESTI[PASTO]
     for frase in (pasto, pasto.upper(), pasto[:40] + " ... " + pasto[-40:], "Frase inventata", "...", "", "8 euro"):
         yield esito(PASTO, frase), OGGI
+    # Una vocale finale corretta va bene, due no; mai un numero, una parola diversa o una frase corta
+    parola = next(p for p in pasto.split() if len(p) > 6 and p.isalpha() and p[-1] in "aeio")
+    altra = next(p for p in pasto.split() if len(p) > 6 and p.isalpha() and p[-1] in "aeio" and p != parola)
+    storta = pasto.replace(parola, parola[:-1] + "u", 1)
+    yield esito(PASTO, storta), OGGI
+    yield esito(PASTO, storta.replace(altra, altra[:-1] + "u", 1)), OGGI
+    yield esito(PASTO, pasto.replace("8", "9", 1)), OGGI
+    yield esito(PASTO, pasto.replace(parola, "tutt'altro", 1)), OGGI
+    yield esito(PASTO, " ".join(storta.split()[:6])), OGGI
     yield esito("servizi-digitali:art-43@2022-01-01", pasto), OGGI  # un'altra versione del contratto
     yield esito(PASTO, pasto, nel_testo=False), OGGI
     yield esito(PASTO, pasto, decorre_dal="2026-06-15"), OGGI
@@ -375,6 +384,42 @@ def test_togliendo_il_periodo_non_si_cambia_la_domanda(sito, domanda, senza_peri
     sito.chiedi(domanda)
     chiesta = senza_periodo if va_bene else domanda
     assert ProviderFinto.ricevute[1]["messages"][0]["content"].endswith(f"<domanda>\n{chiesta}\n</domanda>")
+
+
+def test_la_domanda_si_completa_con_la_conversazione(sito):
+    sito.configura()
+    prima = [{"domanda": f"Domanda {i}?", "risposta": "Vale 8 euro."} for i in range(5)]
+    prima.append({"domanda": "Quanto vale il buono pasto?", "risposta": "8 euro.", "giorno": "2025-06-15"})
+    completa = "Quanto vale il buono pasto nel 2023?"
+    scelta = {"domanda_completa": completa, "riscritta": "", "giorno": "2023-12-31", "articoli": []}
+    ProviderFinto.risposte = [(200, scelta), (200, esito("nessuno", "x", nel_testo=False))]
+    dati = sito.invia({"domanda": "E nel 2023?", "data": "2026-06-15", "precedenti": prima}).json()
+    assert dati["capita"] == completa
+    ricerca, risposta = ProviderFinto.ricevute
+    assert "domanda_completa" in ricerca["output_config"]["format"]["schema"]["required"]
+    messaggio = ricerca["messages"][0]["content"]
+    assert "Domanda (contratto in vigore il 15 giugno 2025): Quanto vale il buono pasto?" in messaggio
+    assert "Domanda 2?" in messaggio and "Domanda 1?" not in messaggio  # solo gli ultimi quattro scambi
+    assert completa in risposta["messages"][0]["content"] and "Domanda 2?" not in risposta["messages"][0]["content"]
+
+
+@pytest.mark.parametrize("completa", ["Quanto vale il premio fedeltà?", "Quanto valgono 9 buoni?", "", None])
+def test_una_domanda_completata_male_non_si_usa(sito, completa):
+    sito.configura()
+    ProviderFinto.risposte = [(200, {"domanda_completa": completa}), (200, esito("nessuno", "x", nel_testo=False))]
+    prima = [{"domanda": "Quanto vale il buono pasto?", "risposta": "8 euro."}]
+    dati = sito.invia({"domanda": "E per i part-time?", "data": "2026-06-15", "precedenti": prima}).json()
+    assert "capita" not in dati
+    assert ProviderFinto.ricevute[1]["messages"][0]["content"].endswith("<domanda>\nE per i part-time?\n</domanda>")
+
+
+@pytest.mark.parametrize("precedenti", [None, [], "x", [1, {"domanda": "Solo questa?"}]])
+def test_senza_conversazione_la_ricerca_resta_quella_di_prima(sito, precedenti):
+    sito.configura()
+    sito.invia({"domanda": "Quanto vale il ticket?", "data": "2026-06-15", "precedenti": precedenti})
+    ricerca = ProviderFinto.ricevute[0]
+    assert "conversazione" not in ricerca["messages"][0]["content"]
+    assert "domanda_completa" not in json.dumps(ricerca)
 
 
 @pytest.mark.parametrize(("dedotta", "risposta"), [(True, NON_LO_SO), (False, "Risposta."), (None, "Risposta.")])

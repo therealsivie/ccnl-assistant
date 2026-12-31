@@ -13,6 +13,7 @@ const INVENTATO = 'servizi-digitali'; // il contratto che sta in istruzioni.json
 const SENZA_RICERCA = 40000; // sotto questa lunghezza l'LLM riceve il contratto intero
 const QUANTI = 12; // gli articoli passati all'LLM: più degli 8 dell'app, perché qui mancano i vettori
 const DALLA_DOMANDA = 3; // in più, se la sola domanda ne trova altri
+const MAX_SCAMBI = 4; // quanta conversazione ricordare, come nell'app
 
 class Rifiuto extends Exception
 {
@@ -181,8 +182,22 @@ function data_valida(string $data): bool
     return preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D', $data, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
 }
 
+/** La conversazione che manda la pagina: domande, risposte e giorno a cui si riferivano. Il server non la salva. */
+function conversazione($precedenti): string
+{
+    $testo = '';
+    foreach (is_array($precedenti) ? array_slice($precedenti, -MAX_SCAMBI) : [] as $s) {
+        if (!is_string($s->domanda ?? null) || !is_string($s->risposta ?? null)) {
+            continue;
+        }
+        $giorno = is_string($s->giorno ?? null) && data_valida($s->giorno) ? ' (contratto in vigore il ' . data_estesa($s->giorno) . ')' : '';
+        $testo .= 'Domanda' . $giorno . ': ' . mb_substr($s->domanda, 0, 200) . "\nRisposta: " . mb_substr($s->risposta, 0, 400) . "\n";
+    }
+    return $testo;
+}
+
 /**
- * Vero se la domanda senza il periodo non aggiunge parole o numeri a quella scritta. Togliendo il periodo l'LLM a volte
+ * Vero se una domanda rifatta dall'LLM non aggiunge parole o numeri a ciò che è stato scritto. Togliendo il periodo a volte
  * interpreta: "ticket" è diventato il contributo sanitario, e la risposta citava una frase vera su un'altra cosa.
  * Le parole si confrontano dall'inizio, perché i verbi passano al presente; quelle corte e gli ausiliari non contano.
  */
@@ -197,7 +212,7 @@ function stesse_parole(string $nuova, string $scritta): bool
     $inizi = array_map($inizio, $scritte);
     foreach ($parole($nuova) as $p) {
         if (ctype_digit($p) ? !in_array($p, $scritte, true) : mb_strlen($p, 'UTF-8') > 4
-            && !preg_match('/^(qual|poss|devon|dobb|abb|hann|siam|contratt)/u', $p) && !in_array($inizio($p), $inizi, true)) {
+            && !preg_match('/^(qual|poss|devon|dobb|abb|hann|siam|contratt|attual)/u', $p) && !in_array($inizio($p), $inizi, true)) {
             return false;
         }
     }
@@ -210,11 +225,19 @@ function stesse_parole(string $nuova, string $scritta): bool
  * L'LLM traduce la domanda e sceglie gli articoli anche dall'indice, per significato.
  * Una volta trovato il giorno, la domanda prosegue senza il periodo: chi risponde vede solo gli articoli di allora e
  * leggendo "il contratto precedente" ne cercherebbe uno ancora più vecchio.
+ * Restituisce anche la domanda completata con la conversazione: la pagina la mostra, così un errore si vede.
  */
-function trova(array $c, object $istruzioni, string $domanda, string $oggi, array $articoli): array
+function trova(array $c, object $istruzioni, string $domanda, string $chat, string $oggi, array $articoli): array
 {
-    $messaggio = "Oggi: $oggi\n\n" . indici($articoli) . "<domanda>\n$domanda\n</domanda>";
-    $esito = interroga($c, $istruzioni, $istruzioni->sistema_ricerca, $istruzioni->schema_ricerca, $messaggio);
+    $prima = $chat === '' ? '' : "<conversazione>\n$chat</conversazione>\n\n";
+    $messaggio = "Oggi: $oggi\n\n" . indici($articoli) . "$prima<domanda>\n$domanda\n</domanda>";
+    [$sistema, $schema] = $chat === '' ? [$istruzioni->sistema_ricerca, $istruzioni->schema_ricerca]
+        : [$istruzioni->sistema_chat, $istruzioni->schema_chat];
+    $esito = interroga($c, $istruzioni, $sistema, $schema, $messaggio);
+    $completa = $chat !== '' && is_string($esito->domanda_completa ?? null) ? trim($esito->domanda_completa) : '';
+    if ($completa !== '' && mb_strlen($completa) <= 400 && stesse_parole($completa, "$chat $domanda")) {
+        $domanda = $completa;
+    }
     $riscritta = is_string($esito->riscritta ?? null) ? $esito->riscritta : ''; // se manca si cerca con la sola domanda
     $scelti = is_array($esito->articoli ?? null) ? array_filter($esito->articoli, 'is_string') : [];
     $giorno = is_string($esito->giorno ?? null) && data_valida($esito->giorno) ? $esito->giorno : $oggi;
@@ -236,17 +259,18 @@ function trova(array $c, object $istruzioni, string $domanda, string $oggi, arra
             && preg_match('/(campo|sfera) di applicazione/iu', $a->rubrica);
         $in_vigore = $trovati + array_filter($in_vigore, $campi);
     }
-    return [$giorno, $chiesta, $in_vigore];
+    return [$giorno, $chiesta, $in_vigore, $domanda];
 }
 
-function rispondi(array $c, string $contratto, string $domanda, string $oggi): array
+function rispondi(array $c, string $contratto, string $domanda, string $chat, string $oggi): array
 {
     // Con la propria chiave spende chi la mette: niente limiti nostri
     $paga = fn(int $domande) => $c['personale'] ? null : conta($c, $domande, 1);
     $istruzioni = json_decode(file_get_contents(__DIR__ . '/istruzioni.json'));
     $paga(1);
-    [$giorno, $chiesta, $articoli] = trova($c, $istruzioni, $domanda, $oggi, carica($istruzioni, $contratto));
-    $rifiuto = ['risposta' => NON_LO_SO, 'calcolata' => false, 'fonti' => [], 'data' => $giorno];
+    [$giorno, $chiesta, $articoli, $completa] = trova($c, $istruzioni, $domanda, $chat, $oggi, carica($istruzioni, $contratto));
+    $sempre = ['data' => $giorno] + ($completa === $domanda ? [] : ['capita' => $completa]);
+    $rifiuto = ['risposta' => NON_LO_SO, 'calcolata' => false, 'fonti' => []] + $sempre;
     if (!$articoli) {
         return $rifiuto;
     }
@@ -270,12 +294,12 @@ function rispondi(array $c, string $contratto, string $domanda, string $oggi): a
                 $a = $articoli[$f['id']];
                 $conclusione['fonti'][$n]['articolo'] = ['nome' => $a->nome, 'rubrica' => $a->rubrica, 'testo' => $a->testo];
             }
-            return $conclusione + ['data' => $giorno];
+            return $conclusione + $sempre;
         }
-        // Il controllo resta alla lettera. Di solito l'LLM ha corretto un errore di stampa del contratto mentre copiava
+        // Il controllo non si allenta: si dice all'LLM quali frasi ha copiato male
         foreach ($esito->citazioni ?? [] as $citazione) {
             $testo = $articoli[$citazione->articolo]->indice ?? '';
-            if (!passaggio_presente($citazione->passaggio, $testo)) {
+            if (ritrova($citazione->passaggio, $testo) === null) {
                 $correzione .= "\n<non_coincide>{$citazione->passaggio}</non_coincide>";
             }
         }
@@ -310,7 +334,7 @@ try {
     if (!in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['same-origin', 'none'], true)) {
         invia(403, ['errore' => 'Richiesta non valida.']);
     }
-    $richiesta = json_decode(file_get_contents('php://input', false, null, 0, 5000));
+    $richiesta = json_decode(file_get_contents('php://input', false, null, 0, 20000));
     $chiave = is_string($richiesta->chiave ?? null) ? trim($richiesta->chiave) : '';
     $c['personale'] = $chiave !== '';
     if ($c['personale']) {
@@ -335,7 +359,7 @@ try {
     if ($contratto !== INVENTATO && !$noto) {
         invia(422, ['errore' => 'Questo contratto non è disponibile.']);
     }
-    invia(200, rispondi($c, $contratto, $domanda, $oggi));
+    invia(200, rispondi($c, $contratto, $domanda, conversazione($richiesta->precedenti ?? null), $oggi));
 } catch (Rifiuto $e) {
     invia(503, ['errore' => $e->getMessage()]);
 } catch (Throwable $e) {

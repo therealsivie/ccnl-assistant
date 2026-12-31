@@ -9,6 +9,7 @@ const leggibile = (iso) => new Date(iso + "T12:00").toLocaleDateString("it-IT", 
 const anni = (v) => `${v.dal.slice(0, 4)}\u2011${v.al.slice(0, 4)}`;
 const comprende = (v, giorno) => v.dal <= giorno && giorno <= v.al;
 const SUGGERITE = 4;
+const SCAMBI = 4; // quanta conversazione mandare con una domanda: la ricorda la pagina, non il server
 
 let aperto; // il contratto della chat sullo schermo
 let acceso = false; // l'LLM: lo accende chi visita, se il server lo permette
@@ -94,8 +95,13 @@ function mostraDa(c, bolla) {
   if (c === aperto) $("filo").scrollTop = bolla.offsetTop - 56; // si parte dalla domanda, anche se la risposta è lunga
 }
 
+function ricorda(c, domanda, risposta, giorno) {
+  c.scambi = [...c.scambi, { domanda, risposta: risposta.slice(0, 400), giorno }].slice(-SCAMBI);
+}
+
 function registrata(c, d) {
   c.fatte.add(d);
+  ricorda(c, d.domanda, d.risposta, d.data);
   const mia = domandaIn(c, d.domanda, d.data);
   const contenuto = [crea("p", d.risposta), ...d.fonti.map((f) => citazione(c.articoli[f.id], f.passaggi))];
   const altre = (c.confronti.find((g) => g.some((i) => c.domande[i] === d)) ?? []).map((i) => c.domande[i]).filter((x) => x !== d);
@@ -133,13 +139,16 @@ async function chiedi(c, domanda) {
     const r = await fetch("llm/chiedi.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contratto: c.id, domanda, ...(serveChiave && { chiave: $("chiave").value.trim() }) }),
+      body: JSON.stringify({ contratto: c.id, domanda, precedenti: c.scambi, ...(serveChiave && { chiave: $("chiave").value.trim() }) }),
     });
     const dati = await r.json();
     if (!r.ok) throw new Error(dati.errore);
     giorno = dati.data; // lo ricava il server dalla domanda: si mostra sempre, così un errore si vede
     const stato = dati.calcolata ? "Generata adesso, calcolata dal programma" : "Generata adesso";
-    contenuto = [crea("p", dati.risposta), ...dati.fonti.map((f) => citazione(f.articolo ?? c.articoli[f.id], f.passaggi)), crea("small", stato, "stato")];
+    ricorda(c, dati.capita ?? domanda, dati.risposta, giorno);
+    // Se la domanda è stata completata con quelle di prima si mostra come: un fraintendimento si vede subito
+    const capita = dati.capita ? [crea("small", `Ho capito: «${dati.capita}»`, "stato capita")] : [];
+    contenuto = [...capita, crea("p", dati.risposta), ...dati.fonti.map((f) => citazione(f.articolo ?? c.articoli[f.id], f.passaggi)), crea("small", stato, "stato")];
   } catch (errore) {
     const guasto = errore instanceof TypeError || errore instanceof SyntaxError;
     contenuto = [crea("p", guasto ? "Il server non risponde. Riprova tra poco." : errore.message)];
@@ -198,6 +207,7 @@ function apri(c) {
 
 function prepara(c) {
   c.fatte = new Set();
+  c.scambi = [];
   c.filo = crea("div", "", "messaggi");
   c.filo.append(crea("p", reali
     ? "I testi vengono da fonti pubbliche, come l'archivio dei contratti del CNEL, e sono convertiti in automatico: fa fede quello ufficiale."
