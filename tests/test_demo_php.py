@@ -372,6 +372,8 @@ def test_se_manca_la_domanda_senza_periodo_si_usa_quella_scritta(sito, senza_per
         ("Con il contratto prima di questo quanto era il ticket?", "Quanto è il ticket?", True),
         ("Un quinto livello quanto prendeva nel 2023?", "Quanto prende un quinto livello?", True),
         ("Nel vecchio contratto dovevano pagarmi 20 ore?", "Devono pagarmi 20 ore?", True),
+        ("Com'era il ticket con il contratto precedente?", "Quanto vale il ticket?", True),
+        ("Nel 2023 potevo lasciare il lavoro se volevo?", "Posso lasciare il lavoro se voglio?", True),
         # Qui "ticket" è diventato un'altra cosa: si risponderebbe a una domanda che nessuno ha fatto
         ("Con il contratto prima di questo quanto era il ticket?", "Qual è il contributo sanitario (ticket)?", False),
         ("Con tre anni quanto preavviso davo nel 2023?", "Con 5 anni quanto preavviso do?", False),
@@ -401,6 +403,15 @@ def test_la_domanda_si_completa_con_la_conversazione(sito):
     assert "Domanda (contratto in vigore il 15 giugno 2025): Quanto vale il buono pasto?" in messaggio
     assert "Domanda 2?" in messaggio and "Domanda 1?" not in messaggio  # solo gli ultimi quattro scambi
     assert completa in risposta["messages"][0]["content"] and "Domanda 2?" not in risposta["messages"][0]["content"]
+
+
+def test_completando_la_domanda_i_verbi_possono_cambiare(sito):
+    sito.configura()
+    completa = "Se fossi un B2 e volessi dimettermi, quanto preavviso devo dare?"
+    ProviderFinto.risposte = [(200, {"domanda_completa": completa}), (200, esito("nessuno", "x", nel_testo=False))]
+    prima = [{"domanda": "Voglio dimettermi: che preavviso devo dare?", "risposta": "30 giorni."}]
+    dati = sito.invia({"domanda": "E se fossi un B2?", "data": "2026-06-15", "precedenti": prima}).json()
+    assert dati["capita"] == completa
 
 
 @pytest.mark.parametrize("completa", ["Quanto vale il premio fedeltà?", "Quanto valgono 9 buoni?", "", None])

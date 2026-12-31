@@ -212,7 +212,7 @@ function stesse_parole(string $nuova, string $scritta): bool
     $inizi = array_map($inizio, $scritte);
     foreach ($parole($nuova) as $p) {
         if (ctype_digit($p) ? !in_array($p, $scritte, true) : mb_strlen($p, 'UTF-8') > 4
-            && !preg_match('/^(qual|poss|devon|dobb|abb|hann|siam|contratt|attual)/u', $p) && !in_array($inizio($p), $inizi, true)) {
+            && !preg_match('/^(qua[ln]|foss|siam|sare|abb|avess|avre|hann|poss|pote|potr|dev|dov|dobb|vogl|vole|voll|vorr|contratt|attual)/u', $p) && !in_array($inizio($p), $inizi, true)) {
             return false;
         }
     }
