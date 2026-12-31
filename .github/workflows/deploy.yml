@@ -1,0 +1,61 @@
+name: Deploy demo
+
+# Pubblica demo/ su leonardosivieri.it/ccnl/ via HTTPS: l'hosting blocca l'FTP dai server di GitHub.
+# Sul server risponde demo/_deploy/hook.php; il segreto condiviso è DEPLOY_SECRET.
+on:
+  push:
+    branches: [main]
+    paths: ["demo/**", ".github/workflows/deploy.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.14.0"
+      # Una demo che non passa i test non va online
+      - run: uv sync --locked
+      - run: uv run pytest tests/test_demo_php.py tests/test_deploy.py
+
+      # git archive prende solo i file del repo
+      - run: git archive --format=zip --output=demo.zip HEAD:demo
+      - name: Pubblica
+        env:
+          DEPLOY_SECRET: ${{ secrets.DEPLOY_SECRET }}
+          DEPLOY_URL: https://www.leonardosivieri.it/ccnl/_deploy/hook.php
+        run: |
+          if [ -z "$DEPLOY_SECRET" ]; then
+            echo "::error::Manca il secret DEPLOY_SECRET"
+            exit 1
+          fi
+          corpo=$(sha256sum demo.zip | cut -d' ' -f1)
+          # Si riprova solo se il server non risponde (il firewall a volte blocca GitHub per qualche minuto) o è occupato
+          for tentativo in 1 2 3; do
+            ora=$(date +%s)
+            firma=$(printf '%s.%s.%s' "$ora" "$GITHUB_SHA" "$corpo" | openssl dgst -sha256 -hmac "$DEPLOY_SECRET" -r | cut -d' ' -f1)
+            codice=0
+            stato=$(curl -sS -o risposta.json -w '%{http_code}' --connect-timeout 20 --max-time 120 "$DEPLOY_URL" \
+              -H 'Content-Type: application/zip' -H "X-Deploy-Timestamp: $ora" -H "X-Deploy-Commit: $GITHUB_SHA" \
+              -H "X-Deploy-Signature: $firma" --data-binary @demo.zip) || codice=$?
+            if [ "$codice" -eq 0 ]; then
+              cat risposta.json
+              [ "$stato" = 200 ] && exit 0
+              [ "$stato" = 409 ] || { echo "::error::Deploy fallito (HTTP $stato)"; exit 1; }
+            fi
+            echo "::warning::Tentativo $tentativo non riuscito (curl $codice, HTTP $stato)"
+            [ "$tentativo" -eq 3 ] || sleep 30
+          done
+          echo "::error::Il server non ha risposto: rilancia tra qualche minuto"
+          exit 1

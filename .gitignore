@@ -24,6 +24,8 @@ data/reali/
 # Demo online: chiave e contatore restano sul server
 demo/llm/configurazione.php
 demo/llm/contatore.php
+demo/_deploy/config.php
+demo/_deploy/state/
 
 # Demo online: i testi dei CCNL reali si caricano sul sito, non nel repo
 demo/dati-reali.js

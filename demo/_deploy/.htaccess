@@ -1,0 +1,5 @@
+# Dal web si raggiunge solo hook.php: segreto e stato mai
+Require all denied
+<Files hook.php>
+Require all granted
+</Files>

@@ -105,6 +105,10 @@ python scripts/demo.py reali       # add the real agreements found in data/reali
 In this repository the page has only the invented agreement, with 54 recorded answers. The files with the real texts are ignored by git and
 uploaded only to the website, where visitors can open a cited article but not download the full text.
 
+Every push to `main` that changes `demo/` [publishes it](.github/workflows/deploy.yml) once its tests pass. The hosting blocks FTP from GitHub, so
+the workflow sends a signed archive over HTTPS to [a small script](demo/_deploy/hook.php), which never touches the files that exist only on the
+server.
+
 **It searches differently from the app**, because the embedding model cannot run on PHP hosting. The LLM rewrites the question and picks
 articles from the index by meaning, BM25 adds others, and up to 12 are passed on, plus at most three found with
 the visitor's own words and the clause that says who the rules apply to. BM25 alone failed on "minimo tabellare", which one
