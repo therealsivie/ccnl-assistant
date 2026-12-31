@@ -57,6 +57,13 @@ def test_riepilogo():
     assert r["rifiuti sbagliati"] == (1, 3)
 
 
+def test_una_risposta_corretta_puo_essere_incompleta():
+    caso = Caso("q", date(2026, 1, 1), "art-1", "", ("7,45",), anche=(("0,84", "ottantaquattro"),))
+    esiti = [Esito(caso, t, ("art-1",)) for t in ("7,45 euro", "7,45 euro più 0,84", "8 euro più 0,84")]
+    assert riepilogo(esiti)["risposta corretta"] == (2, 3)
+    assert riepilogo(esiti)["risposta completa"] == (1, 3)
+
+
 @pytest.mark.parametrize(
     ("file", "totale", "senza_risposta"),
     [("domande", 30, 5), ("domande-verifica", 20, 4), ("domande-calcoli", 14, 1), ("domande-parlato", 20, 4)],

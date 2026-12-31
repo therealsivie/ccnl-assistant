@@ -7,7 +7,7 @@
 {"domanda": "Quanto dura la prova per una badante convivente?", "data": "2026-12-28", "atteso": "domestico:art-12@2025-11-01", "risposta": "30 giorni di lavoro effettivo.", "valori": ["30 giorni"]}
 {"domanda": "La colf a ore, livello B, quanti giorni di prova fa?", "data": "2026-12-28", "atteso": "domestico:art-12@2025-11-01", "risposta": "8 giorni di lavoro effettivo.", "valori": ["8 giorni"]}
 {"domanda": "La badante si ammala dopo tre anni di lavoro: per quanto tempo devo tenerle il posto?", "data": "2026-12-28", "atteso": "domestico:art-27@2025-11-01", "risposta": "180 giorni di calendario.", "valori": ["180 giorni"]}
-{"domanda": "Con un anno di anzianità, per quanti giorni di malattia viene pagata la colf?", "data": "2026-12-28", "atteso": "domestico:art-27@2025-11-01", "risposta": "10 giorni complessivi nell'anno.", "valori": ["10 giorni", "dieci giorni"]}
+{"domanda": "Con un anno di anzianità, per quanti giorni di malattia viene pagata la colf?", "data": "2026-12-28", "atteso": "domestico:art-27@2025-11-01", "risposta": "10 giorni complessivi nell'anno.", "valori": ["10 giorni", "dieci giorni"], "anche": [["50%"]]}
 {"domanda": "Quanto si paga in più se la colf lavora il giorno di Natale?", "data": "2026-12-28", "atteso": "domestico:art-16@2025-11-01", "risposta": "Il 60% in più.", "valori": ["60%"]}
 {"domanda": "Lo straordinario fatto di notte quanto è maggiorato?", "data": "2026-12-28", "atteso": "domestico:art-15@2025-11-01", "risposta": "Del 50%.", "valori": ["50%"]}
 {"domanda": "Dopo due anni con la stessa famiglia ho un aumento?", "data": "2026-12-28", "atteso": "domestico:art-37@2025-11-01", "risposta": "Sì, il 4% sulla retribuzione minima contrattuale.", "valori": ["4%"]}
@@ -17,7 +17,7 @@
 {"domanda": "Quanto è la paga oraria minima di una colf livello B?", "data": "2026-12-28", "atteso": "domestico:tabella-a-l@2026-01-01", "risposta": "7,01 euro.", "valori": ["7,01"]}
 {"domanda": "Quanti giorni di ferie aveva una colf?", "data": "2024-06-15", "atteso": null, "risposta": "Non c'è un contratto caricato per quella data.", "valori": []}
 {"domanda": "Quanto devo dare al mese a una badante convivente livello CS?", "data": "2026-12-28", "atteso": "domestico:tabella-a-l@2026-01-01", "risposta": "1.193,84 euro.", "valori": ["1.193,84", "1193,84"]}
-{"domanda": "Quanto prende all'ora una baby sitter B Super che non convive?", "data": "2026-12-28", "atteso": "domestico:tabella-a-l@2026-01-01", "risposta": "7,45 euro, più 0,84 euro fino ai sei anni del bambino.", "valori": ["7,45"]}
+{"domanda": "Quanto prende all'ora una baby sitter B Super che non convive?", "data": "2026-12-28", "atteso": "domestico:tabella-a-l@2026-01-01", "risposta": "7,45 euro, più 0,84 euro fino ai sei anni del bambino.", "valori": ["7,45"], "anche": [["0,84"]]}
 {"domanda": "Quanto vale al giorno vitto e alloggio?", "data": "2026-12-28", "atteso": "domestico:tabella-a-l@2026-01-01", "risposta": "6,66 euro.", "valori": ["6,66"]}
 {"domanda": "Quanto è la paga oraria minima di una colf livello B?", "data": "2025-12-15", "atteso": null, "risposta": "I minimi caricati partono dal 1° gennaio 2026.", "valori": []}
 {"domanda": "Quanto è la paga oraria minima di una colf livello B?", "data": "2027-01-15", "atteso": null, "risposta": "I minimi cambiano ogni 1° gennaio: quelli del 2027 non sono caricati.", "valori": []}
