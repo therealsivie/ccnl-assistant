@@ -1,0 +1,8 @@
+{"domanda": "Quanto prendeva di paga base un quarto livello nel vecchio contratto?", "data": "2026-12-31", "atteso": "ced:art-172@2022-04-01", "risposta": "1.690,01 euro, l'ultimo importo del contratto precedente.", "valori": ["1.690,01", "1690,01"]}
+{"domanda": "Con il contratto prima di questo quanto era il ticket?", "data": "2026-12-31", "atteso": "ced:art-179@2022-04-01", "risposta": "6 euro al giorno.", "valori": ["6 euro", "6,00 euro"]}
+{"domanda": "Nel contratto precedente quanto preavviso doveva dare un quinto livello con tre anni di anzianità?", "data": "2026-12-31", "atteso": "ced:art-193@2022-04-01", "risposta": "20 giorni di calendario.", "valori": ["20 giorni", "venti giorni"]}
+{"domanda": "Quanti giorni per il matrimonio dava lo scorso contratto?", "data": "2026-12-31", "atteso": "ced:art-121@2022-04-01", "risposta": "15 giorni di calendario.", "valori": ["15 giorni", "quindici giorni"]}
+{"domanda": "Prima del rinnovo quanto era l'elemento economico di garanzia per un terzo livello?", "data": "2026-12-31", "atteso": "ced:art-177@2022-04-01", "risposta": "75 euro lordi.", "valori": ["75€", "75 €", "75 euro"]}
+{"domanda": "Nel contratto precedente il ticket spettava anche in smart working?", "data": "2026-12-31", "atteso": null, "risposta": "Non lo so: il testo del 2022 non lo dice, lo aggiunge il rinnovo 2025.", "valori": []}
+{"domanda": "Il vecchio contratto regolava la stagionalità per le campagne fiscali?", "data": "2026-12-31", "atteso": null, "risposta": "Non lo so: l'articolo 54ter arriva con il rinnovo 2025.", "valori": []}
+{"domanda": "Quanto era il ticket due contratti fa?", "data": "2026-12-31", "atteso": null, "risposta": "Non lo so: il contratto scaduto nel 2022 non è caricato.", "valori": []}
