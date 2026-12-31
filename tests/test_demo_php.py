@@ -331,7 +331,7 @@ def test_un_contratto_lungo_si_cerca_prima_di_chiedere(sito, tmp_path):
 )
 def test_il_giorno_viene_dalla_domanda(sito, giorno, usato, versione):
     sito.configura()
-    scelta = {"riscritta": "buono pasto", "giorno": giorno, "articoli": []}
+    scelta = {"riscritta": "buono pasto", "giorno": giorno, "senza_periodo": "Quant'è il buono?", "articoli": []}
     ProviderFinto.risposte = [(200, scelta), (200, esito("nessuno", "x", nel_testo=False))]
     assert sito.chiedi().json()["data"] == usato
     indice = ProviderFinto.ricevute[0]["messages"][0]["content"]
@@ -340,8 +340,19 @@ def test_il_giorno_viene_dalla_domanda(sito, giorno, usato, versione):
     assert len(risposte) == (1 if versione else 0)
     for testo in risposte:  # mai articoli di due versioni insieme
         assert f"Giorno a cui si riferisce la domanda: {usato}" in testo
-        assert ("già stato ricavato" in testo) == (usato != "2026-06-15")
+        # Chi risponde non deve leggere "il contratto precedente": ha già davanti gli articoli di allora
+        chiesta = "Quanto vale il ticket?" if usato == "2026-06-15" else "Quant'è il buono?"
+        assert testo.endswith(f"<domanda>\n{chiesta}\n</domanda>")
         assert set(re.findall(r'id="[^"@]+@([\d-]+)', testo)) == {versione}
+
+
+@pytest.mark.parametrize("senza_periodo", [None, "", " ", 5])
+def test_se_manca_la_domanda_senza_periodo_si_usa_quella_scritta(sito, senza_periodo):
+    sito.configura()
+    scelta = {"riscritta": "", "giorno": "2023-12-31", "senza_periodo": senza_periodo, "articoli": []}
+    ProviderFinto.risposte = [(200, scelta), (200, esito("nessuno", "x", nel_testo=False))]
+    sito.chiedi()
+    assert "<domanda>\nQuanto vale il ticket?\n</domanda>" in ProviderFinto.ricevute[1]["messages"][0]["content"]
 
 
 def test_una_tabella_delle_paghe_ha_il_suo_periodo_nell_indice(sito, tmp_path):

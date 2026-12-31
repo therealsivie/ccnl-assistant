@@ -181,9 +181,11 @@ function data_valida(string $data): bool
 }
 
 /**
- * Il giorno a cui si riferisce la domanda e gli articoli da leggere.
+ * Il giorno a cui si riferisce la domanda, la domanda da fare su quel giorno e gli articoli da leggere.
  * Chi chiede dice "minimo tabellare", il contratto può dire "paga base conglobata": le sole parole non bastano.
  * L'LLM traduce la domanda e sceglie gli articoli anche dall'indice, per significato.
+ * Una volta trovato il giorno, la domanda prosegue senza il periodo: chi risponde vede solo gli articoli di allora e
+ * leggendo "il contratto precedente" ne cercherebbe uno ancora più vecchio.
  */
 function trova(array $c, object $istruzioni, string $domanda, string $oggi, array $articoli): array
 {
@@ -192,13 +194,15 @@ function trova(array $c, object $istruzioni, string $domanda, string $oggi, arra
     $riscritta = is_string($esito->riscritta ?? null) ? $esito->riscritta : ''; // se manca si cerca con la sola domanda
     $scelti = is_array($esito->articoli ?? null) ? array_filter($esito->articoli, 'is_string') : [];
     $giorno = is_string($esito->giorno ?? null) && data_valida($esito->giorno) ? $esito->giorno : $oggi;
+    $senza_periodo = is_string($esito->senza_periodo ?? null) ? trim($esito->senza_periodo) : '';
+    $chiesta = $giorno !== $oggi && $senza_periodo !== '' ? $senza_periodo : $domanda;
     // Il filtro sulla data viene prima della ricerca: gli articoli delle altre versioni non sono candidati
     $in_vigore = array_filter($articoli, fn($a) => $a->dal <= $giorno && $giorno <= $a->al);
     $lunghezza = array_sum(array_map(fn($a) => strlen($a->testo), $in_vigore));
     if ($lunghezza > SENZA_RICERCA) {
         $in_vigore = cerca("$domanda $riscritta", $in_vigore, QUANTI, array_slice($scelti, 0, 6));
     }
-    return [$giorno, $in_vigore];
+    return [$giorno, $chiesta, $in_vigore];
 }
 
 function rispondi(array $c, string $contratto, string $domanda, string $oggi): array
@@ -207,7 +211,7 @@ function rispondi(array $c, string $contratto, string $domanda, string $oggi): a
     $paga = fn(int $domande) => $c['personale'] ? null : conta($c, $domande, 1);
     $istruzioni = json_decode(file_get_contents(__DIR__ . '/istruzioni.json'));
     $paga(1);
-    [$giorno, $articoli] = trova($c, $istruzioni, $domanda, $oggi, carica($istruzioni, $contratto));
+    [$giorno, $chiesta, $articoli] = trova($c, $istruzioni, $domanda, $oggi, carica($istruzioni, $contratto));
     $rifiuto = ['risposta' => NON_LO_SO, 'calcolata' => false, 'fonti' => [], 'data' => $giorno];
     if (!$articoli) {
         return $rifiuto;
@@ -216,10 +220,7 @@ function rispondi(array $c, string $contratto, string $domanda, string $oggi): a
     foreach ($articoli as $id => $a) {
         $testi .= "<articolo id=\"$id\">\n{$a->indice}\n</articolo>\n\n";
     }
-    // Senza questa nota "prima del rinnovo" diventa un "non lo so": gli articoli non dicono di essere quelli di prima
-    $nota = $giorno === $oggi ? '' : "\nIl giorno è già stato ricavato dalla domanda e gli articoli sono quelli in vigore allora: "
-        . 'se la domanda indica un periodo o parla del rinnovo, è a loro che si riferisce.';
-    $messaggio = "{$testi}Giorno a cui si riferisce la domanda: $giorno$nota\n<domanda>\n$domanda\n</domanda>";
+    $messaggio = "{$testi}Giorno a cui si riferisce la domanda: $giorno\n<domanda>\n$chiesta\n</domanda>";
     for ($i = 0; $i < TENTATIVI; $i++) {
         $paga(0);
         $esito = interroga($c, $istruzioni, $istruzioni->sistema, $istruzioni->schema, $messaggio);
