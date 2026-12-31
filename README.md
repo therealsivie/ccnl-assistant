@@ -118,35 +118,47 @@ agreement calls "paga base nazionale conglobata". Citation checks and calculatio
 **It also reads the date from the question**, while in the app the user picks it. "In 2024" selects the agreement in force then; "I was hired in
 2020" must not. Code checks the date, filters the articles, and the chat shows the day used, so a wrong guess is visible.
 
-One run of the current demo, on the data-processing agreement (57 questions, 112 LLM calls, about $0.18):
+One run on the four real agreements (137 questions, 276 LLM calls, about $0.42):
 
 | Question set | Correct answers | Correct refusals |
 | --- | --- | --- |
-| [Same questions as the app](eval/risultati/demo-ced.md) | 18 of 18 | 4 of 4 |
-| [Questions that mention a period](eval/risultati/demo-date.md) | 8 of 8 | 2 of 2 |
+| [Data-processing centres](eval/risultati/demo-ced.md) | 18 of 18 | 4 of 4 |
+| [Commerce](eval/risultati/demo-commercio.md) | 25 of 25 | 3 of 3 |
+| [Domestic work](eval/risultati/demo-domestico.md) | 19 of 19 | 4 of 4 |
+| [Temporary work agencies](eval/risultati/demo-somministrazione.md) | 14 of 15 | 2 of 2 |
+| [Questions that mention a period](eval/risultati/demo-date.md) | 8 of 8 (first run: 7) | 2 of 2 |
 | [Questions about the previous agreement](eval/risultati/demo-precedente.md) | 4 of 5 | 3 of 3 |
-| [Rules that nearly cover the case](eval/risultati/demo-dedotte.md) | 6 of 7 | 4 of 4 |
-| [Similar cases, written to check the fix](eval/risultati/demo-casi-simili.md) | 3 of 3 | 3 of 3 |
+| [Rules that nearly cover the case](eval/risultati/demo-dedotte.md) | 7 of 7 | 4 of 4 |
+| [Similar cases, written to check that fix](eval/risultati/demo-casi-simili.md) | 3 of 3 | 3 of 3 |
+| [Follow-up questions in a chat](eval/risultati/demo-chat.md) | 10 of 10 (first run: 9) | 2 of 2 |
 
-**The two misses:**
+**What the first run got wrong.** Two misses came from one bug in my own check, which rejected harmless words such as "how much" when the LLM
+completed a question. I fixed it and asked only those two again. In one of them the metric had counted as correct an answer about dismissal
+instead of resignation, because the number was in it: I found it by reading. One correct answer was marked wrong because it said "at the most
+they are ten", a wording the expected values did not include; I added it.
 
-- "How much was the *ticket* under the agreement before this one?" got **a wrong answer, not a refusal**. In Italian *ticket* is both a meal
-  voucher and a health charge. The first call picked the second meaning, so the demo quoted a real clause about the health fund. The citation
-  check cannot catch this: the quote is genuine, the question was misread. The same question was answered correctly in other runs.
-  **Fixed after this run:** the first call may only remove the period from the question, so code now discards its version if it adds words or
-  numbers. On the 47 versions recorded so far it discards two: this one, and a harmless one. Not measured again with the LLM.
-- **Still open:** "How much more am I paid for working on 15 August?" was refused although the LLM had the right answer, 30%. The clause contains a grammar
-  mistake, the LLM corrects it while copying, and the check rejects the quote. A second attempt that points out the wrong quote did not help.
+**Still open.** Both are right answers turned into "I don't know":
 
-Two problems led to changes, made after seeing the errors:
+- The old pay table expired five months before the agreement did, so the LLM flagged its own correct answer as deduced.
+- A quote from a list skipped two lines without marking the cut, so the check rejected it.
+
+**Complete answers: 8 of 10.** For ten questions I also check that the answer does not leave out part of the rule. The two incomplete ones say that a
+sick worker's job is kept for 180 days, but not that it can be extended by 120 days of unpaid leave.
+
+The demo remembers the last four exchanges: they stay in the page and are sent with the next question. When it completes a question, it shows
+how it understood it. Results vary between runs: the question about the old pay table was answered correctly in earlier ones.
+
+Earlier problems that led to changes, made after seeing the errors:
 
 - **"What was the voucher like under the previous agreement?" got "I don't know".** The LLM had the right articles, but looked for an even older
   agreement. Telling it when the question was asked did not help. Now the first call also removes the period from the question.
 - **Answers deduced by joining clauses.** Asked about vouchers for remote work under the old agreement, the demo said "yes" by joining two real
   clauses, although neither gives the rule. Now the LLM must declare when an answer is deduced, and code turns it into a refusal. This relies on
   the LLM being honest about it, so it is weaker than the citation check.
-
-The other three agreements have not been measured through the demo: their recorded answers come from the app.
+- **"Ticket" is both a meal voucher and a health charge.** Once the first call picked the second meaning, and the demo gave a wrong answer with a
+  genuine quote. Now code discards a rewritten question that contains words or numbers the visitor did not write.
+- **A right answer was refused over one letter.** The agreement has a grammar mistake that the LLM corrects while copying. Code now accepts one
+  word with a different final vowel, in a quote of at least 12 words, never a number, and shows the agreement's own text.
 
 To pay for the visitors' questions, copy `demo/llm/configurazione.esempio.php` to `configurazione.php` and add a key. It stays on the server,
 with daily, monthly and per-visitor limits.
@@ -309,7 +321,7 @@ Updated by hand: new ideas go at the bottom of the right group.
       question does not say, ask.
 - [ ] Go beyond matching words, in the demo too: agents that work out what is being asked, split it if needed and route each part to the
       right agreement, search or calculation.
-- [ ] Remember previous messages in the demo. The app already does.
+- [x] Remember previous messages in the demo. The app already does.
 
 **Quality**
 
@@ -317,9 +329,10 @@ Updated by hand: new ideas go at the bottom of the right group.
 - [x] Demo: answer questions about "the previous agreement".
 - [x] Demo: refuse answers deduced by joining two clauses when neither gives the rule.
 - [x] Demo: stop a misread question from getting a wrong answer, as with "ticket" (meal voucher or health charge).
-- [ ] Accept a quote when the LLM only corrects a grammar mistake in the agreement, without loosening the check on figures.
-- [ ] Measure commerce, domestic work and agencies through the demo.
-- [ ] Detect incomplete answers, such as paid leave without the hours that replace abolished holidays.
+- [x] Accept a quote when the LLM only corrects a grammar mistake in the agreement, without loosening the check on figures.
+- [x] Measure commerce, domestic work and agencies through the demo.
+- [x] Detect incomplete answers, such as paid leave without the hours that replace abolished holidays. Only measured, on ten questions.
+- [ ] Accept a quote that skips lines of a list, without letting it join a heading to the wrong line.
 - [ ] Get questions written by someone else, to have an independent check.
 
 **Agreements**

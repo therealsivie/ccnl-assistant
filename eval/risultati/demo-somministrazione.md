@@ -1,0 +1,30 @@
+# Risposte della demo (2026-12-31)
+
+| Misura | Risultato |
+| --- | --- |
+| articolo atteso citato | 14 su 15 |
+| citato solo l'articolo atteso | 13 su 15 |
+| risposta corretta | 14 su 15 |
+| risposta completa | 2 su 2 |
+| rifiuti corretti | 2 su 2 |
+| rifiuti sbagliati | 1 su 15 |
+
+| Domanda | Chiesta il | Giorno capito | Attesa | Ottenuta | Citati |
+| --- | --- | --- | --- | --- | --- |
+| Quanto è l'indennità di disponibilità al mese? | 2026-12-28 | 2026-12-28 | 1.000 euro lordi. | L'indennità di disponibilità è di 1.000 euro mensili, al lordo delle ritenute di Legge e comprensiva del TFR. Nel part-time è riparametrata sull'orario previsto nel contratto, ma non può essere inferiore a 500 euro. | art-32@2025 |
+| Sono in disponibilità con un part-time: qual è il minimo che mi devono dare? | 2026-12-28 | 2026-12-28 | Almeno 500 euro. | Il minimo è 500 euro, cioè il 50% dell'indennità di disponibilità piena di 1.000 euro. L'importo va riparametrato sull'orario ridotto previsto nel contratto al momento dell'assunzione, quindi può essere più alto. | art-32@2025 |
+| Quante volte possono prorogarmi lo stesso contratto? | 2026-12-28 | 2026-12-28 | 6 volte, 8 in alcuni casi. | Il regime generale prevede al massimo 6 proroghe per ogni singolo contratto, entro il limite legale di 24 mesi. Il numero massimo sale a 8 se il contratto collettivo applicato dall'utilizzatore fissa un diverso limite di durata, e per le tipologie di lavoratori elencate nell'art. 22, comma 3. | art-22@2025 |
+| Con quanti giorni di anticipo devono dirmi che la missione viene prorogata? | 2026-12-28 | 2026-12-28 | 3 giorni. | Devono informarvi della durata della proroga con un anticipo di 3 giorni rispetto alla scadenza prevista, salvo motivi d’urgenza. | art-22@2025 |
+| Lavoro per la stessa agenzia ma in aziende diverse: quanto possono durare al massimo i contratti a termine? | 2026-12-28 | 2026-12-28 | 48 mesi in tutto. | Se il lavoratore è somministrato dalla stessa agenzia presso utilizzatori diversi, la successione dei contratti a termine con quell'agenzia non può superare complessivamente 48 mesi. La regola vale dal 1° gennaio 2019. | art-21@2025 |
+| Sono a tempo indeterminato, gruppo B, da sette anni: quanto preavviso c'è? | 2026-12-28 | 2026-12-28 | 45 giorni di calendario. | Con oltre cinque e fino a dieci anni di servizio compiuto, il gruppo B ha un preavviso di 45 giorni di calendario, che decorrono dal primo o dal sedicesimo giorno di ciascun mese. La domanda non dice se il rapporto finisce per dimissioni o licenziamento, e il testo non prevede riduzioni del preavviso. | art-36@2025 |
+| Sono a tempo indeterminato, gruppo C, assunto da due anni: quanti giorni di preavviso? | 2026-12-28 | 2026-12-28 | 20 giorni di calendario. | Non lo so: non trovo la risposta negli articoli in vigore alla data indicata. | nessuno |
+| Quanto dura la prova per un gruppo A assunto a tempo indeterminato? | 2026-12-28 | 2026-12-28 | 6 mesi di calendario. | Per un lavoratore del Gruppo A assunto a tempo indeterminato il periodo di prova massimo è di 6 mesi di calendario. | art-35@2025 |
+| Sono gruppo C a termine e lascio la missione prima: quanti giorni di penale rischio al massimo? | 2026-12-28 | 2026-12-28 | 7 giorni. | Il massimo è di 7 giorni di penale per il gruppo C, calcolata in ragione di 1 giorno ogni 15 di missione residua non ancora effettuata. | art-38@2025 |
+| Quanto mi pagano al quindicesimo giorno di malattia? | 2026-12-28 | 2026-12-28 | Il 75% della retribuzione giornaliera netta. | Al quindicesimo giorno di malattia il trattamento è il 75% della normale retribuzione giornaliera netta, raggiunto con l'integrazione a carico del datore di lavoro all'indennità Inps. | art-41@2025 |
+| Per quanto tempo mi tengono il posto se sono malato? | 2026-12-28 | 2026-12-28 | 180 giorni in un anno solare. | Il posto è conservato per un massimo di 180 giorni in un anno solare; trascorsi, se la malattia continua, il datore di lavoro può licenziare. Su richiesta scritta con certificati medici il periodo può essere prolungato di altri 120 giorni, oltre i 180 considerati aspettativa senza retribuzione. Per i contratti a tempo determinato la conservazione vale solo fino alla scadenza del contratto. | art-41@2025 |
+| Sono in disponibilità e mi sposo: quanti giorni ho? | 2026-12-28 | 2026-12-28 | 15 giorni di calendario. | Il congedo matrimoniale per il lavoratore in disponibilità è di quindici giorni di calendario, con decorrenza fino al terzo giorno antecedente alla celebrazione del matrimonio, e spetta un trattamento economico pari all'indennità di disponibilità. | art-32sexies@2025 |
+| Quante ore di permesso per studiare ho mentre sono in disponibilità? | 2026-12-28 | 2026-12-28 | 30 ore. | Hai diritto a un massimo di trenta ore di permessi retribuiti per tutto il periodo di disponibilità, per frequentare corsi di studio. | art-32septies@2025 |
+| Quanto dura come minimo un contratto MOG? | 2026-12-28 | 2026-12-28 | 4 mesi. | Un contratto MOG dura come minimo 4 mesi. | art-51@2025 |
+| In un MOG quante ore mi devono pagare come minimo? | 2026-12-28 | 2026-12-28 | Il 35% dell'orario normale a tempo pieno, su base mensile. | Nel MOG il lavoratore ha diritto a una retribuzione minima pari al 35% su base mensile dell'orario di lavoro normale a tempo pieno applicato presso l'azienda utilizzatrice, quindi il numero minimo di ore dipende da quell'orario, che il testo non indica. Se il lavoratore è assunto a tempo indeterminato e in disponibilità ai sensi dell'art. 32, o in PDR o PRP, la percentuale minima è del 50%. | art-51@2025, art-51bis@2025 |
+| Quanto prende all'ora un operaio in somministrazione in una fabbrica metalmeccanica? | 2026-12-28 | 2026-12-28 | Dipende dal contratto dell'azienda utilizzatrice: qui l'importo non c'è. | Non lo so: non trovo la risposta negli articoli in vigore alla data indicata. | nessuno |
+| Quanto vale il buono pasto? | 2026-12-28 | 2026-12-28 | Il contratto non fissa un importo. | Non lo so: non trovo la risposta negli articoli in vigore alla data indicata. | nessuno |
