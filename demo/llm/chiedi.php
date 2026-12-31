@@ -182,6 +182,29 @@ function data_valida(string $data): bool
 }
 
 /**
+ * Vero se la domanda senza il periodo non aggiunge parole o numeri a quella scritta. Togliendo il periodo l'LLM a volte
+ * interpreta: "ticket" è diventato il contributo sanitario, e la risposta citava una frase vera su un'altra cosa.
+ * Le parole si confrontano dall'inizio, perché i verbi passano al presente; quelle corte e gli ausiliari non contano.
+ */
+function stesse_parole(string $nuova, string $scritta): bool
+{
+    $parole = function (string $testo): array {
+        preg_match_all('/\p{L}+|\d+/u', mb_strtolower($testo, 'UTF-8'), $trovate);
+        return $trovate[0];
+    };
+    $inizio = fn($p) => mb_substr($p, 0, 4, 'UTF-8');
+    $scritte = $parole($scritta);
+    $inizi = array_map($inizio, $scritte);
+    foreach ($parole($nuova) as $p) {
+        if (ctype_digit($p) ? !in_array($p, $scritte, true) : mb_strlen($p, 'UTF-8') > 4
+            && !preg_match('/^(qual|poss|devon|dobb|abb|hann|siam|contratt)/u', $p) && !in_array($inizio($p), $inizi, true)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
  * Il giorno a cui si riferisce la domanda, la domanda da fare su quel giorno e gli articoli da leggere.
  * Chi chiede dice "minimo tabellare", il contratto può dire "paga base conglobata": le sole parole non bastano.
  * L'LLM traduce la domanda e sceglie gli articoli anche dall'indice, per significato.
@@ -196,7 +219,9 @@ function trova(array $c, object $istruzioni, string $domanda, string $oggi, arra
     $scelti = is_array($esito->articoli ?? null) ? array_filter($esito->articoli, 'is_string') : [];
     $giorno = is_string($esito->giorno ?? null) && data_valida($esito->giorno) ? $esito->giorno : $oggi;
     $senza_periodo = is_string($esito->senza_periodo ?? null) ? trim($esito->senza_periodo) : '';
-    $chiesta = $giorno !== $oggi && $senza_periodo !== '' ? $senza_periodo : $domanda;
+    // Se cambia la domanda meglio quella scritta: al massimo diventa un "non lo so", non una risposta ad altro
+    $buona = $giorno !== $oggi && $senza_periodo !== '' && stesse_parole($senza_periodo, $domanda);
+    $chiesta = $buona ? $senza_periodo : $domanda;
     // Il filtro sulla data viene prima della ricerca: gli articoli delle altre versioni non sono candidati
     $in_vigore = array_filter($articoli, fn($a) => $a->dal <= $giorno && $giorno <= $a->al);
     $lunghezza = array_sum(array_map(fn($a) => strlen($a->testo), $in_vigore));

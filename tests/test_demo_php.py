@@ -333,7 +333,7 @@ def test_un_contratto_lungo_si_cerca_prima_di_chiedere(sito, tmp_path):
 )
 def test_il_giorno_viene_dalla_domanda(sito, giorno, usato, versione):
     sito.configura()
-    scelta = {"riscritta": "buono pasto", "giorno": giorno, "senza_periodo": "Quant'è il buono?", "articoli": []}
+    scelta = {"riscritta": "buono pasto", "giorno": giorno, "senza_periodo": "Quant'è il ticket?", "articoli": []}
     ProviderFinto.risposte = [(200, scelta), (200, esito("nessuno", "x", nel_testo=False))]
     assert sito.chiedi().json()["data"] == usato
     indice = ProviderFinto.ricevute[0]["messages"][0]["content"]
@@ -343,7 +343,7 @@ def test_il_giorno_viene_dalla_domanda(sito, giorno, usato, versione):
     for testo in risposte:  # mai articoli di due versioni insieme
         assert f"Giorno a cui si riferisce la domanda: {usato}" in testo
         # Chi risponde non deve leggere "il contratto precedente": ha già davanti gli articoli di allora
-        chiesta = "Quanto vale il ticket?" if usato == "2026-06-15" else "Quant'è il buono?"
+        chiesta = "Quanto vale il ticket?" if usato == "2026-06-15" else "Quant'è il ticket?"
         assert testo.endswith(f"<domanda>\n{chiesta}\n</domanda>")
         assert set(re.findall(r'id="[^"@]+@([\d-]+)', testo)) == {versione}
 
@@ -355,6 +355,26 @@ def test_se_manca_la_domanda_senza_periodo_si_usa_quella_scritta(sito, senza_per
     ProviderFinto.risposte = [(200, scelta), (200, esito("nessuno", "x", nel_testo=False))]
     sito.chiedi()
     assert "<domanda>\nQuanto vale il ticket?\n</domanda>" in ProviderFinto.ricevute[1]["messages"][0]["content"]
+
+
+@pytest.mark.parametrize(
+    ("domanda", "senza_periodo", "va_bene"),
+    [
+        ("Con il contratto prima di questo quanto era il ticket?", "Quanto è il ticket?", True),
+        ("Un quinto livello quanto prendeva nel 2023?", "Quanto prende un quinto livello?", True),
+        ("Nel vecchio contratto dovevano pagarmi 20 ore?", "Devono pagarmi 20 ore?", True),
+        # Qui "ticket" è diventato un'altra cosa: si risponderebbe a una domanda che nessuno ha fatto
+        ("Con il contratto prima di questo quanto era il ticket?", "Qual è il contributo sanitario (ticket)?", False),
+        ("Con tre anni quanto preavviso davo nel 2023?", "Con 5 anni quanto preavviso do?", False),
+    ],
+)
+def test_togliendo_il_periodo_non_si_cambia_la_domanda(sito, domanda, senza_periodo, va_bene):
+    sito.configura()
+    scelta = {"riscritta": "", "giorno": "2023-12-31", "senza_periodo": senza_periodo, "articoli": []}
+    ProviderFinto.risposte = [(200, scelta), (200, esito("nessuno", "x", nel_testo=False))]
+    sito.chiedi(domanda)
+    chiesta = senza_periodo if va_bene else domanda
+    assert ProviderFinto.ricevute[1]["messages"][0]["content"].endswith(f"<domanda>\n{chiesta}\n</domanda>")
 
 
 @pytest.mark.parametrize(("dedotta", "risposta"), [(True, NON_LO_SO), (False, "Risposta."), (None, "Risposta.")])

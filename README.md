@@ -128,12 +128,14 @@ One run of the current demo, on the data-processing agreement (57 questions, 112
 | [Rules that nearly cover the case](eval/risultati/demo-dedotte.md) | 6 of 7 | 4 of 4 |
 | [Similar cases, written to check the fix](eval/risultati/demo-casi-simili.md) | 3 of 3 | 3 of 3 |
 
-**The two misses, still open:**
+**The two misses:**
 
 - "How much was the *ticket* under the agreement before this one?" got **a wrong answer, not a refusal**. In Italian *ticket* is both a meal
   voucher and a health charge. The first call picked the second meaning, so the demo quoted a real clause about the health fund. The citation
   check cannot catch this: the quote is genuine, the question was misread. The same question was answered correctly in other runs.
-- "How much more am I paid for working on 15 August?" was refused although the LLM had the right answer, 30%. The clause contains a grammar
+  **Fixed after this run:** the first call may only remove the period from the question, so code now discards its version if it adds words or
+  numbers. On the 47 versions recorded so far it discards two: this one, and a harmless one. Not measured again with the LLM.
+- **Still open:** "How much more am I paid for working on 15 August?" was refused although the LLM had the right answer, 30%. The clause contains a grammar
   mistake, the LLM corrects it while copying, and the check rejects the quote. A second attempt that points out the wrong quote did not help.
 
 Two problems led to changes, made after seeing the errors:
@@ -314,7 +316,7 @@ Updated by hand: new ideas go at the bottom of the right group.
 - [x] Measure the dates that the demo reads from the questions, and repeat the data-processing questions.
 - [x] Demo: answer questions about "the previous agreement".
 - [x] Demo: refuse answers deduced by joining two clauses when neither gives the rule.
-- [ ] Demo: stop a misread question from getting a wrong answer, as with "ticket" (meal voucher or health charge).
+- [x] Demo: stop a misread question from getting a wrong answer, as with "ticket" (meal voucher or health charge).
 - [ ] Accept a quote when the LLM only corrects a grammar mistake in the agreement, without loosening the check on figures.
 - [ ] Measure commerce, domestic work and agencies through the demo.
 - [ ] Detect incomplete answers, such as paid leave without the hours that replace abolished holidays.
