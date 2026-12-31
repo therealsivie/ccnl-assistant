@@ -75,6 +75,28 @@ class SceltaLLM(BaseModel):
     articoli: list[str] = Field(description='Le voci scelte dall\'indice, per esempio "30" oppure "Tabella A"')
 
 
+SISTEMA_DEMO = SISTEMA.replace(
+    "- La domanda si riferisce al giorno indicato",
+    """\
+- Una regola vale per i casi che nomina. Se la domanda riguarda un'assenza, un compenso o un modo di lavorare che il
+  testo non nomina per quella regola, "dedotta" è true: anche se il caso è simile a quello nominato, e anche se un altro
+  articolo riconosce in generale lo stesso trattamento. Applicare una regola a chi ne fa parte per livello, anzianità,
+  orario o turni non è dedurre.
+- La domanda si riferisce al giorno indicato""",
+)
+
+
+class RispostaDemo(RispostaLLM):
+    """Solo per la demo: l'app non ha questo campo, e aggiungerlo obbligherebbe a richiedere tutte le sue risposte."""
+
+    dedotta: bool = Field(
+        description="true se nessun passaggio dice la regola per il caso chiesto e la risposta nasce unendo più regole "
+        "o estendendo una regola generale, o scritta per un altro caso, a uno che il testo non nomina. false se un "
+        "passaggio la dice, anche con altre parole: applicarla ai dati della persona, seguire il rinvio di un "
+        "articolo a un altro fornito, sommare o calcolare non è dedurre"
+    )
+
+
 # La stessa cosa chiesta in momenti diversi: la demo permette di passare dall'una all'altra
 CONFRONTI = [
     [
@@ -178,8 +200,8 @@ def istruzioni(modello: str, impegno: str, chunk: Sequence[Chunk]) -> dict[str, 
     return {
         "modello": modello,
         "impegno": impegno,
-        "sistema": SISTEMA,
-        "schema": anthropic.transform_schema(RispostaLLM),
+        "sistema": SISTEMA_DEMO,
+        "schema": anthropic.transform_schema(RispostaDemo),
         "sistema_ricerca": SISTEMA_RICERCA,
         "schema_ricerca": anthropic.transform_schema(SceltaLLM),
         "articoli": {

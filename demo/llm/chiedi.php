@@ -12,6 +12,7 @@ const PROTEZIONE = "<?php exit; ?>\n"; // aperti dal browser, il contatore e i c
 const INVENTATO = 'servizi-digitali'; // il contratto che sta in istruzioni.json
 const SENZA_RICERCA = 40000; // sotto questa lunghezza l'LLM riceve il contratto intero
 const QUANTI = 12; // gli articoli passati all'LLM: più degli 8 dell'app, perché qui mancano i vettori
+const DALLA_DOMANDA = 3; // in più, se la sola domanda ne trova altri
 
 class Rifiuto extends Exception
 {
@@ -200,7 +201,15 @@ function trova(array $c, object $istruzioni, string $domanda, string $oggi, arra
     $in_vigore = array_filter($articoli, fn($a) => $a->dal <= $giorno && $giorno <= $a->al);
     $lunghezza = array_sum(array_map(fn($a) => strlen($a->testo), $in_vigore));
     if ($lunghezza > SENZA_RICERCA) {
-        $in_vigore = cerca("$domanda $riscritta", $in_vigore, QUANTI, array_slice($scelti, 0, 6));
+        $trovati = cerca("$domanda $riscritta", $in_vigore, QUANTI, array_slice($scelti, 0, 6));
+        // La riscrittura può fraintendere ("ticket" sanitario): si aggiungono i primi trovati con le parole di chi chiede
+        $trovati += cerca($domanda, $in_vigore, DALLA_DOMANDA);
+        // Chi è escluso da un'indennità può stare scritto una volta sola, all'inizio del titolo: la ricerca non lo trova
+        $titoli = array_filter(array_map(fn($a) => $a->titolo, $trovati));
+        $gia = array_map(fn($a) => $a->articolo, $trovati);
+        $campi = fn($a) => in_array($a->titolo, $titoli, true) && !in_array($a->articolo, $gia, true)
+            && preg_match('/(campo|sfera) di applicazione/iu', $a->rubrica);
+        $in_vigore = $trovati + array_filter($in_vigore, $campi);
     }
     return [$giorno, $chiesta, $in_vigore];
 }
@@ -221,10 +230,15 @@ function rispondi(array $c, string $contratto, string $domanda, string $oggi): a
         $testi .= "<articolo id=\"$id\">\n{$a->indice}\n</articolo>\n\n";
     }
     $messaggio = "{$testi}Giorno a cui si riferisce la domanda: $giorno\n<domanda>\n$chiesta\n</domanda>";
+    $correzione = '';
     for ($i = 0; $i < TENTATIVI; $i++) {
         $paga(0);
-        $esito = interroga($c, $istruzioni, $istruzioni->sistema, $istruzioni->schema, $messaggio);
+        $esito = interroga($c, $istruzioni, $istruzioni->sistema, $istruzioni->schema, $messaggio . $correzione);
         $conclusione = $esito ? concludi($esito, $articoli, $giorno) : null;
+        // Ogni frase citata è vera, ma nessuna dice la regola: unirle è un'interpretazione, non una risposta del contratto
+        if ($conclusione && ($esito->dedotta ?? false) === true) {
+            return $rifiuto;
+        }
         if ($conclusione) {
             // Dei contratti veri la pagina non ha i testi: le servono gli articoli citati
             foreach ($contratto === INVENTATO ? [] : $conclusione['fonti'] as $n => $f) {
@@ -232,6 +246,17 @@ function rispondi(array $c, string $contratto, string $domanda, string $oggi): a
                 $conclusione['fonti'][$n]['articolo'] = ['nome' => $a->nome, 'rubrica' => $a->rubrica, 'testo' => $a->testo];
             }
             return $conclusione + ['data' => $giorno];
+        }
+        // Il controllo resta alla lettera. Di solito l'LLM ha corretto un errore di stampa del contratto mentre copiava
+        foreach ($esito->citazioni ?? [] as $citazione) {
+            $testo = $articoli[$citazione->articolo]->indice ?? '';
+            if (!passaggio_presente($citazione->passaggio, $testo)) {
+                $correzione .= "\n<non_coincide>{$citazione->passaggio}</non_coincide>";
+            }
+        }
+        if ($correzione !== '') {
+            $correzione = "\nIn un tentativo precedente questi passaggi non coincidevano con l'articolo citato. "
+                . "Ricopiali parola per parola, errori compresi, oppure cita un'altra frase:$correzione";
         }
     }
     return $rifiuto;

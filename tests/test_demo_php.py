@@ -311,7 +311,9 @@ def test_un_contratto_lungo_si_cerca_prima_di_chiedere(sito, tmp_path):
     indice, messaggio = (r["messages"][0]["content"] for r in ProviderFinto.ricevute)
     assert "43 — Buoni pasto" in indice and "Clausola generica sugli" not in indice
     # Nessuna parola in comune con la domanda: l'articolo arriva solo perché scelto dall'indice
-    assert messaggio.startswith(f'<articolo id="{pasto}">') and messaggio.count("<articolo id=") == 12
+    ricevuti = re.findall(r'<articolo id="([^"]+)">', messaggio)
+    assert ricevuti[0] == pasto and len(set(ricevuti)) == len(ricevuti)
+    assert ricevuti[12:] == ["lungo:art-1@2025-01-01"]  # dodici più il campo di applicazione del titolo
     assert sito.invia(corpo).status_code == 503  # le due chiamate contano come una domanda sola
     assert sito.testo("contratti/lungo.php") == ""  # il testo intero non si scarica
     for sconosciuto in ("altro", "../configurazione", "contratti/lungo"):
@@ -353,6 +355,54 @@ def test_se_manca_la_domanda_senza_periodo_si_usa_quella_scritta(sito, senza_per
     ProviderFinto.risposte = [(200, scelta), (200, esito("nessuno", "x", nel_testo=False))]
     sito.chiedi()
     assert "<domanda>\nQuanto vale il ticket?\n</domanda>" in ProviderFinto.ricevute[1]["messages"][0]["content"]
+
+
+@pytest.mark.parametrize(("dedotta", "risposta"), [(True, NON_LO_SO), (False, "Risposta."), (None, "Risposta.")])
+def test_una_regola_dedotta_diventa_un_non_lo_so(sito, dedotta, risposta):
+    sito.configura()
+    ProviderFinto.risposte = [(200, {}), (200, esito(PASTO, TESTI[PASTO], dedotta=dedotta))]
+    dati = sito.chiedi().json()
+    assert dati["risposta"] == risposta
+    assert bool(dati["fonti"]) == (dedotta is not True)
+    assert len(ProviderFinto.ricevute) == 2  # non si richiede: la citazione è giusta, manca la regola
+    assert "dedotta" in ProviderFinto.ricevute[1]["output_config"]["format"]["schema"]["required"]
+
+
+def test_con_un_articolo_arriva_il_campo_di_applicazione_del_suo_titolo(sito, tmp_path):
+    base = lungo()
+    pasto = next(c for c in base if c.articolo == "43")
+    campo = replace(pasto, articolo="42bis", rubrica="Campo di applicazione", testo="Escluso chi è assente.")
+    altrove = replace(campo, articolo="98", titolo="TITOLO XCVIII — ALTRO", testo="Vale altrove.")
+    (tmp_path / "contratti").mkdir()
+    testo = prepara_testo([*base, campo, altrove])
+    (tmp_path / "contratti/lungo.php").write_text(testo, encoding="utf-8", newline="\n")
+    sito.configura()
+    ProviderFinto.risposte = [(200, {"riscritta": "xyz", "articoli": ["43"]}), (200, esito("nessuno", "x"))]
+    sito.invia({"contratto": "lungo", "domanda": "Clausola generica?", "data": "2026-06-15"})
+    messaggio = ProviderFinto.ricevute[1]["messages"][0]["content"]
+    assert "Escluso chi è assente." in messaggio and "Vale altrove." not in messaggio
+
+
+def test_al_secondo_tentativo_si_dice_quale_frase_non_coincide(sito):
+    sito.configura()
+    storpiata = TESTI[PASTO].replace("buono", "bonus", 1)
+    assert storpiata != TESTI[PASTO]
+    ProviderFinto.risposte = [(200, {}), (200, esito(PASTO, storpiata)), (200, esito(PASTO, TESTI[PASTO]))]
+    assert sito.chiedi().json()["risposta"] == "Risposta."
+    primo, secondo = (r["messages"][0]["content"] for r in ProviderFinto.ricevute[1:])
+    assert storpiata not in primo and storpiata in secondo
+
+
+def test_una_riscrittura_sbagliata_non_nasconde_cio_che_dice_la_domanda(sito, tmp_path):
+    (tmp_path / "contratti").mkdir()
+    (tmp_path / "contratti/lungo.php").write_text(prepara_testo(lungo()), encoding="utf-8", newline="\n")
+    sito.configura()
+    # Riscritta e articoli scelti parlano d'altro, e da soli riempirebbero tutti i posti
+    altro = " ".join(c.testo for c in lungo() if c.articolo not in ("43", "99"))
+    scelta = {"riscritta": altro, "articoli": ["1", "30", "40", "60"]}
+    ProviderFinto.risposte = [(200, scelta), (200, esito("nessuno", "x", nel_testo=False))]
+    sito.invia({"contratto": "lungo", "domanda": "Quanto vale il buono pasto?", "data": "2026-06-15"})
+    assert PASTO.replace("servizi-digitali", "lungo") in ProviderFinto.ricevute[1]["messages"][0]["content"]
 
 
 def test_una_tabella_delle_paghe_ha_il_suo_periodo_nell_indice(sito, tmp_path):
