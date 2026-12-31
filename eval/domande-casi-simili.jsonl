@@ -1,0 +1,6 @@
+{"domanda": "Mi spetta l'indennità per i mezzi pubblici mentre sono in aspettativa?", "data": "2026-12-31", "atteso": "ced:art-178@2025-09-01", "risposta": "No: l'articolo 178 esclude le indennità del titolo per chi è in aspettativa.", "valori": ["No", "non"]}
+{"domanda": "Mi possono chiedere la reperibilità mentre sono in ferie?", "data": "2026-12-31", "atteso": "ced:art-109@2025-09-01", "risposta": "No, è vietato.", "valori": ["No", "non"]}
+{"domanda": "Faccio lo scrutatore alle elezioni: i giorni al seggio valgono come lavorati?", "data": "2026-12-31", "atteso": "ced:art-128@2025-09-01", "risposta": "Sì, a tutti gli effetti.", "valori": ["Sì"]}
+{"domanda": "Se muore un parente mentre sono in ferie, le ferie si interrompono?", "data": "2026-12-31", "atteso": null, "risposta": "Non lo so: le ferie si interrompono per malattia, del lutto il testo non parla.", "valori": []}
+{"domanda": "Mi richiamano al lavoro durante un permesso per studio: mi rimborsano le spese?", "data": "2026-12-31", "atteso": null, "risposta": "Non lo so: il rimborso è previsto per chi è richiamato dalle ferie.", "valori": []}
+{"domanda": "Mi possono chiedere la reperibilità durante il congedo matrimoniale?", "data": "2026-12-31", "atteso": null, "risposta": "Non lo so: l'elenco delle assenze in cui è vietata non nomina questo congedo.", "valori": []}

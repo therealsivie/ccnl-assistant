@@ -106,28 +106,40 @@ In this repository the page has only the invented agreement, with 54 recorded an
 uploaded only to the website, where visitors can open a cited article but not download the full text.
 
 **It searches differently from the app**, because the embedding model cannot run on PHP hosting. The LLM rewrites the question and picks
-articles from the index by meaning, BM25 adds others, and up to 12 are passed on. BM25 alone failed on "minimo tabellare", which one
+articles from the index by meaning, BM25 adds others, and up to 12 are passed on, plus at most three found with
+the visitor's own words and the clause that says who the rules apply to. BM25 alone failed on "minimo tabellare", which one
 agreement calls "paga base nazionale conglobata". Citation checks and calculations are rewritten in PHP, and
 [a test](tests/test_demo_php.py) compares them with the Python ones.
 
 **It also reads the date from the question**, while in the app the user picks it. "In 2024" selects the agreement in force then; "I was hired in
 2020" must not. Code checks the date, filters the articles, and the chat shows the day used, so a wrong guess is visible.
 
-Runs through the demo, on the data-processing agreement:
+One run of the current demo, on the data-processing agreement (57 questions, 112 LLM calls, about $0.18):
 
 | Question set | Correct answers | Correct refusals |
 | --- | --- | --- |
-| [Same questions as the app](eval/risultati/demo-ced.md), before the change below | 18 of 18 | 4 of 4 |
-| [Questions that mention a period](eval/risultati/demo-date.md) | 8 of 8 | 1 of 2 |
-| [Questions about the previous agreement](eval/risultati/demo-precedente.md) | 5 of 5 | 2 of 3 |
+| [Same questions as the app](eval/risultati/demo-ced.md) | 18 of 18 | 4 of 4 |
+| [Questions that mention a period](eval/risultati/demo-date.md) | 8 of 8 | 2 of 2 |
+| [Questions about the previous agreement](eval/risultati/demo-precedente.md) | 4 of 5 | 3 of 3 |
+| [Rules that nearly cover the case](eval/risultati/demo-dedotte.md) | 6 of 7 | 4 of 4 |
+| [Similar cases, written to check the fix](eval/risultati/demo-casi-simili.md) | 3 of 3 | 3 of 3 |
 
-The day was understood correctly in all 18 questions of the last two sets. At first "what was the voucher like under the previous agreement?"
-got "I don't know": the LLM had the right articles, but looked for an even older agreement. Telling it when the question was asked did not
-help. Now the first call also removes the period from the question, so the second one reads "what is the voucher like?" next to the articles of
-that time. The questions were written before the first attempt, but the change was made after seeing its errors.
+**The two misses, still open:**
 
-The two missing refusals are the same question: vouchers for remote work under the old agreement. The demo says "yes", joining two real clauses,
-although neither gives the rule. Before the change it refused both.
+- "How much was the *ticket* under the agreement before this one?" got **a wrong answer, not a refusal**. In Italian *ticket* is both a meal
+  voucher and a health charge. The first call picked the second meaning, so the demo quoted a real clause about the health fund. The citation
+  check cannot catch this: the quote is genuine, the question was misread. The same question was answered correctly in other runs.
+- "How much more am I paid for working on 15 August?" was refused although the LLM had the right answer, 30%. The clause contains a grammar
+  mistake, the LLM corrects it while copying, and the check rejects the quote. A second attempt that points out the wrong quote did not help.
+
+Two problems led to changes, made after seeing the errors:
+
+- **"What was the voucher like under the previous agreement?" got "I don't know".** The LLM had the right articles, but looked for an even older
+  agreement. Telling it when the question was asked did not help. Now the first call also removes the period from the question.
+- **Answers deduced by joining clauses.** Asked about vouchers for remote work under the old agreement, the demo said "yes" by joining two real
+  clauses, although neither gives the rule. Now the LLM must declare when an answer is deduced, and code turns it into a refusal. This relies on
+  the LLM being honest about it, so it is weaker than the citation check.
+
 The other three agreements have not been measured through the demo: their recorded answers come from the app.
 
 To pay for the visitors' questions, copy `demo/llm/configurazione.esempio.php` to `configurazione.php` and add a key. It stays on the server,
@@ -297,7 +309,9 @@ Updated by hand: new ideas go at the bottom of the right group.
 
 - [x] Measure the dates that the demo reads from the questions, and repeat the data-processing questions.
 - [x] Demo: answer questions about "the previous agreement".
-- [ ] Refuse answers deduced by joining two clauses when neither gives the rule.
+- [x] Demo: refuse answers deduced by joining two clauses when neither gives the rule.
+- [ ] Demo: stop a misread question from getting a wrong answer, as with "ticket" (meal voucher or health charge).
+- [ ] Accept a quote when the LLM only corrects a grammar mistake in the agreement, without loosening the check on figures.
 - [ ] Measure commerce, domestic work and agencies through the demo.
 - [ ] Detect incomplete answers, such as paid leave without the hours that replace abolished holidays.
 - [ ] Get questions written by someone else, to have an independent check.
