@@ -4,6 +4,7 @@
 Serie "verifica": domande scritte dopo aver visto gli errori sulle prime e prima di correggerli.
 Serie "calcoli": giorni, ratei, preavvisi e decorrenze.
 Serie "parlato": parole di tutti i giorni, scritte prima di correggere la fusione delle ricerche.
+Serie "contratto": non dice quale contratto leggere, lo deve capire l'assistente. Servono i quattro CCNL reali.
 Serie "ced": domande su un CCNL reale, che va prima scaricato (docs/ccnl-reali.md).
 Per un altro contratto basta aggiungere eval/domande-<nome>.jsonl.
 Le risposte dell'LLM si riusano finché contratto, domanda, istruzioni e modello non cambiano: --da-capo le richiede.
@@ -19,8 +20,9 @@ from typing import get_args
 
 import psycopg
 
-from ccnl_assistant.assistant import Risposta, rispondi
+from ccnl_assistant.assistant import Risposta, Scambio, rispondi
 from ccnl_assistant.config import Impostazioni
+from ccnl_assistant.contratto import Scelta, capisci_e_rispondi
 from ccnl_assistant.db import connetti
 from ccnl_assistant.embeddings import MODELLO, Embedder, EmbedderE5
 from ccnl_assistant.llm import LLM, crea_llm
@@ -71,13 +73,23 @@ def valuta_ricerca(conn: psycopg.Connection, embedder: Embedder, casi: Sequence[
 def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, modello: str, casi: Sequence[Caso]) -> str:
     """Citazioni e rifiuti del sistema intero, più tutte le risposte da rileggere a mano."""
     ccnl = contratto(casi)
+
+    def rispondi_a(c: Caso) -> tuple[Scelta, Risposta]:
+        if c.contratto is None:
+            return Scelta(ccnl), rispondi(conn, embedder, llm, c.domanda, ccnl, c.data)
+        precedenti = [Scambio(d, r) for d, r in c.precedenti]
+        return capisci_e_rispondi(conn, embedder, llm, c.domanda, c.data, precedenti, c.attuale)
+
     # Il tempo se ne va in attesa dell'LLM: cinque domande alla volta. La connessione regola da sola gli accessi.
     with ThreadPoolExecutor(5) as gruppo:
-        risposte = list(gruppo.map(lambda c: rispondi(conn, embedder, llm, c.domanda, ccnl, c.data), casi))
+        scelte, risposte = zip(*gruppo.map(rispondi_a, casi), strict=True)
     esiti = [
         Esito(c, r.testo, tuple(dict.fromkeys(id_articolo(f.articolo.id) for f in r.fonti)))
         for c, r in zip(casi, risposte, strict=True)
     ]
+    misure = riepilogo(esiti)
+    if da_capire := [(c, s) for c, s in zip(casi, scelte, strict=True) if c.contratto]:
+        misure = {"contratto giusto": (sum(c.contratto == s.contratto for c, s in da_capire), len(da_capire))} | misure
     righe = [
         f"# Risposte ({date.today()})",
         "",
@@ -86,10 +98,10 @@ def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, mode
         "| Misura | Risultato |",
         "| --- | --- |",
     ]
-    righe += [f"| {nome} | {quanti} su {totale} |" for nome, (quanti, totale) in riepilogo(esiti).items()]
+    righe += [f"| {nome} | {quanti} su {totale} |" for nome, (quanti, totale) in misure.items()]
     righe += ["", "## Tutte le risposte", "", "| Domanda | Data | Attesa | Ottenuta | Citati | Atteso trovato |"]
     righe.append("| --- | --- | --- | --- | --- | --- |")
-    righe += [riga_risposta(c, r) for c, r in zip(casi, risposte, strict=True)]
+    righe += [riga_risposta(c, r, s) for c, r, s in zip(casi, risposte, scelte, strict=True)]
     return "\n".join(righe) + "\n"
 
 
@@ -98,8 +110,10 @@ def contratto(casi: Sequence[Caso]) -> str:
     return next(c.atteso for c in casi if c.atteso).split(":")[0]
 
 
-def riga_risposta(caso: Caso, risposta: Risposta) -> str:
+def riga_risposta(caso: Caso, risposta: Risposta, scelta: Scelta) -> str:
     citati = ", ".join(dict.fromkeys(articolo(f.articolo.id) for f in risposta.fonti)) or "nessuno"
+    if caso.contratto:
+        citati += f" ({scelta.contratto})"
     # Se l'articolo atteso non era tra quelli trovati, l'errore è della ricerca e non dell'LLM.
     trovato = (
         "-" if caso.atteso is None else "sì" if caso.atteso in {id_articolo(c.id) for c in risposta.trovati} else "no"
@@ -129,6 +143,8 @@ def main() -> None:
     casi, embedder = leggi_casi(DOMANDE / f"domande{suffisso}.jsonl"), EmbedderE5()
     with connetti(impostazioni.database_url) as conn:
         if cosa == "ricerca":
+            if any(c.contratto for c in casi):
+                parser.error("questa serie non dice il contratto: si misura solo con risposte")
             testo = valuta_ricerca(conn, embedder, casi)
         else:
             i = impostazioni

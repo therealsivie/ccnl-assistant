@@ -17,9 +17,10 @@ from typing import Any
 import httpx2
 import pytest
 
-from ccnl_assistant.assistant import NON_LO_SO, risponde, verifica
+from ccnl_assistant.assistant import NON_LO_SO, Scambio, risponde, verifica
 from ccnl_assistant.calcoli import esegui
 from ccnl_assistant.chunking import Chunk
+from ccnl_assistant.contratto import CHI_RIGUARDA, componi_scelta
 from ccnl_assistant.llm import RispostaLLM
 from ccnl_assistant.load import leggi_cartella
 from ccnl_assistant.metrics import leggi_casi
@@ -485,6 +486,18 @@ def test_nell_indizio_puo_cambiare_solo_l_articolo_iniziale(negozio, indizio, at
     domanda = "Quante ferie spettano alla signora che pulisce casa all'anziano?"
     dati = negozio(domanda, {"contratto": "domestico", "indizio": indizio})
     assert (dati["contratto"], dati.get("indizio")) == (atteso, mostrato)
+
+
+@pytest.mark.parametrize("attuale", ["", "domestico"])
+@pytest.mark.parametrize("prima", [[], [("Faccio la colf: quante ferie ho?", "26 giorni. " * 50)] * 5])
+def test_l_app_e_la_demo_chiedono_il_contratto_allo_stesso_modo(negozio, prima, attuale):
+    # Le domande di eval/domande-contratto.jsonl misurano così anche l'app: la richiesta è la stessa
+    domanda = "Lavoro in un negozio: quante ferie ho?"
+    inviati = [{"domanda": d, "risposta": r} for d, r in prima]
+    negozio(domanda, {"contratto": "incerto", "indizio": None}, attuale=attuale, precedenti=inviati)
+    richiesta = ProviderFinto.ricevute[0]
+    messaggio = componi_scelta(domanda, CHI_RIGUARDA, [Scambio(d, r) for d, r in prima], attuale)
+    assert richiesta["messages"][0]["content"] == messaggio
 
 
 def test_la_chat_resta_sul_contratto_finche_non_si_cambia_lavoro(negozio):

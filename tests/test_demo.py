@@ -7,6 +7,7 @@ import pytest
 
 import demo
 from ccnl_assistant.assistant import Fonte, Risposta, RispostaLLM
+from ccnl_assistant.contratto import CHI_RIGUARDA
 from ccnl_assistant.load import leggi_cartella
 from ccnl_assistant.metrics import Caso
 from demo import SoloMemoria, componi, periodi_di
@@ -50,6 +51,5 @@ def test_l_app_e_la_demo_hanno_la_stessa_grafica():
     assert demo_css.read_bytes() == app_css.read_bytes()
 
 
-def test_la_scelta_del_contratto_conosce_tutti_quelli_della_demo():
-    valori = demo.SceltaContratto.model_json_schema()["properties"]["contratto"]["enum"]
-    assert valori == [*demo.REALI, "incerto", "assente"] and demo.CHI_RIGUARDA.keys() == demo.REALI.keys()
+def test_ogni_contratto_della_demo_ha_una_descrizione():
+    assert all(CHI_RIGUARDA[ccnl].startswith(f"{nome}: ") for ccnl, nome in demo.REALI.items())

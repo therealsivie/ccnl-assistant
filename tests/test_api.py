@@ -59,7 +59,29 @@ def test_errore_del_provider_senza_dettagli_interni(client):
     assert "dettaglio interno" not in r.text
 
 
+def test_senza_contratto_lo_capisce_dalla_domanda(client):
+    llm = LLMFinto("Vale 8 euro.", [(BUONO_PASTO, "valore nominale di 8 euro")], scelta=(CCNL, "azienda digitale"))
+    app.dependency_overrides[dai_llm_o_503] = lambda: llm
+    domanda = "Lavoro in un'azienda digitale: valore del buono pasto"
+    r = client.post("/api/domanda", json={"domanda": domanda, "data": "2026-06-01"}).json()
+    assert (r["ccnl"], r["indizio"], r["risposta"]) == (CCNL, "azienda digitale", "Vale 8 euro.")
+    assert f"- {CCNL}: CCNL di esempio" in llm.richieste[0]  # senza una descrizione vale il titolo
+
+
+@pytest.mark.parametrize(
+    ("scelta", "testo"),
+    [(("incerto", None), "Dipende dal contratto."), (("assente", "buono pasto"), "Il contratto di cui parli non è")],
+)
+def test_se_il_contratto_non_si_capisce_lo_chiede(client, scelta, testo):
+    llm = LLMFinto("Vale 8 euro.", scelta=scelta)
+    app.dependency_overrides[dai_llm_o_503] = lambda: llm
+    r = client.post("/api/domanda", json={"domanda": "valore del buono pasto"}).json()
+    assert r["ccnl"] is None and r["indizio"] is None and r["fonti"] == [] and r["risposta"].startswith(testo)
+    assert len(llm.richieste) == 1  # non si paga una risposta su un contratto tirato a indovinare
+
+
 def test_contratto_non_caricato(client):
+    assert client.post("/api/domanda", json={"attuale": "altro", "domanda": "buono pasto"}).status_code == 404
     assert client.post("/api/domanda", json={"ccnl": "altro", "domanda": "buono pasto"}).status_code == 404
 
 

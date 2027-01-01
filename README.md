@@ -332,7 +332,8 @@ Updated by hand: new ideas go at the bottom of the right group.
 **Understanding the question**
 
 - [x] Demo: work out the agreement from the question ("I work in retail, how much notice..."). If the question does not say, ask.
-- [ ] Do the same in the app, where the user still selects it.
+- [x] Do the same in the app, with the same instructions (a test checks that both send the same request).
+- [ ] Measure it in the app: `evaluation risposte --serie contratto`. So far only the demo has been measured.
 - [ ] Go beyond matching words, in the demo too: agents that work out what is being asked, split it if needed and route each part to the
       right agreement, search or calculation.
 - [x] Remember previous messages in the demo. The app already does.

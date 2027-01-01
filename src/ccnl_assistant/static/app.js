@@ -6,6 +6,17 @@ const leggibile = (iso) => new Date(iso + "T12:00").toLocaleDateString("it-IT", 
 const oggi = new Date().toLocaleDateString("sv-SE"); // AAAA-MM-GG, nel fuso di chi legge
 const comprende = (v, giorno) => v.valido_dal <= giorno && giorno <= v.valido_al;
 const ESEMPI = ["Quanto vale il buono pasto?", "Che preavviso serve se mi dimetto?", "Quanti giorni di ferie ho?"];
+// Una chat in più, senza un contratto suo: lo capisce il server dalla domanda. In "scelto" c'è quello capito
+const daCapire = { nome: "Non so quale contratto", versioni: [], giorno: oggi };
+const ESEMPI_DA_CAPIRE = ["Lavoro in un negozio: quanti giorni di ferie ho?", "Faccio la colf: che preavviso serve se mi dimetto?"];
+let contratti = []; // quelli caricati nel database
+
+// I titoli ufficiali cominciano tutti allo stesso modo: si mostra da dove diventano diversi
+function breve(nome) {
+  const resto = nome.replace(/^contratto collettivo nazionale d(i|el) lavoro /i, "")
+    .replace(/^(per i dipendenti da(lle)?|per la categoria delle|sulla disciplina del) /i, "");
+  return resto[0].toUpperCase() + resto.slice(1);
+}
 
 let aperto; // il contratto della chat sullo schermo
 
@@ -55,7 +66,31 @@ function mostraDa(filo, bolla) {
   if (filo === aperto.filo) $("filo").scrollTop = bolla.offsetTop - 56; // si parte dalla domanda, anche se la risposta è lunga
 }
 
-async function chiedi(c, domanda) {
+// I contratti tra cui scegliere: la stessa domanda si rifà a quello premuto
+function scelte(c, domanda) {
+  const riga = crea("div", "", "risposte-rapide");
+  riga.append(...contratti.filter((x) => x !== c.scelto).map((x) => bottone(x.nome, "", () => {
+    if ($("invia").disabled || !$("data").reportValidity()) return;
+    c.precedenti = c.precedenti.filter((s) => s.domanda !== domanda); // la risposta di prima riguardava un altro contratto
+    scegli(c, x);
+    chiedi(c, domanda, x);
+  })));
+  return riga;
+}
+
+function scegli(c, contratto) {
+  c.scelto = contratto;
+  c.versioni = contratto?.versioni ?? [];
+  if (c === aperto) mostraVersioni();
+}
+
+// Il contratto è una deduzione: si mostra da che cosa nasce e si può cambiare
+function contrattoCapito(c, domanda, indizio) {
+  const cambia = bottone("Non è il mio contratto", "cambia", () => cambia.replaceWith(scelte(c, domanda)));
+  return [crea("small", `Ho scelto questo contratto perché hai scritto «${indizio}». Controlla che sia quello in busta paga.`, "stato capita"), cambia];
+}
+
+async function chiedi(c, domanda, contratto = c) {
   const { filo, precedenti } = c; // con "Nuova chat" cambiano: una risposta in ritardo resta in quella vecchia
   const giorno = c.giorno;
   if (c.segnato !== giorno) {
@@ -63,7 +98,7 @@ async function chiedi(c, domanda) {
     filo.append(crea("p", `Contratto in vigore il ${leggibile(giorno)}`, "giorno"));
   }
   const mia = messaggio(filo, "mia", crea("p", domanda));
-  const attesa = messaggio(filo, "sua", crea("p", "Leggo il contratto…", "attesa"));
+  const attesa = messaggio(filo, "sua", crea("p", contratto === daCapire ? "Cerco il contratto giusto…" : "Leggo il contratto…", "attesa"));
   mostraDa(filo, mia);
   $("invia").disabled = true;
   mostraEsempi();
@@ -72,13 +107,20 @@ async function chiedi(c, domanda) {
     const r = await fetch("/api/domanda", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ domanda, ccnl: c.ccnl, data: giorno, precedenti: precedenti.slice(-4) }),
+      body: JSON.stringify({ domanda, ccnl: contratto.ccnl, attuale: c.scelto?.ccnl, data: giorno, precedenti: precedenti.slice(-4) }),
     });
     const dati = await r.json();
     if (!r.ok) throw new Error(typeof dati.detail === "string" ? dati.detail : "La domanda deve avere tra 3 e 500 caratteri.");
     precedenti.push({ domanda, risposta: dati.risposta });
     contenuto = [crea("p", dati.risposta), ...dati.fonti.map(citazione)];
     if (dati.calcolata) contenuto.push(crea("small", "Calcolata dal programma con i numeri dell'articolo", "stato"));
+    if (c === daCapire && filo === c.filo) {
+      scegli(c, contratti.find((x) => x.ccnl === dati.ccnl));
+      // Qui il contratto può cambiare: sotto ogni risposta resta scritto da quale viene
+      if (c.scelto) contenuto.push(crea("small", c.scelto.nome, "stato"));
+      else contenuto.push(scelte(c, domanda));
+      if (dati.indizio) contenuto.push(...contrattoCapito(c, domanda, dati.indizio));
+    }
   } catch (errore) {
     const guasto = errore instanceof TypeError || errore instanceof SyntaxError;
     contenuto = [crea("p", guasto ? "Il server non risponde. Controlla che sia avviato e riprova." : errore.message, "errore")];
@@ -101,6 +143,7 @@ function mostraVersioni() {
     b.setAttribute("aria-pressed", comprende(v, c.giorno));
     return b;
   }));
+  if (c === daCapire) $("versioni").prepend(crea("span", c.scelto ? `Ora leggo: ${c.scelto.nome}` : "Lo capisco dal lavoro che fai"));
 }
 
 function mostraEsempi() {
@@ -108,14 +151,17 @@ function mostraEsempi() {
   const iniziata = c.precedenti.length > 0 || c.filo.querySelector(".mia") !== null;
   $("suggerite").replaceChildren(...(iniziata
     ? [bottone("Nuova chat", "tutte", () => { ricomincia(c); apri(c); $("testo").focus(); })]
-    : ESEMPI.map((testo) => bottone(testo, "", () => { if (!$("invia").disabled) chiedi(c, testo); }))));
+    : (c === daCapire ? ESEMPI_DA_CAPIRE : ESEMPI).map((testo) => bottone(testo, "", () => { if (!$("invia").disabled) chiedi(c, testo); }))));
 }
 
 function ricomincia(c) {
   c.precedenti = [];
   c.segnato = null;
   c.filo = crea("div", "", "messaggi");
-  messaggio(c.filo, "sua", crea("p", "Chiedi quello che vuoi sapere sul contratto. Ogni risposta mostra la frase esatta da cui viene; se il contratto non lo dice, te lo dico."));
+  if (c === daCapire) Object.assign(c, { scelto: undefined, versioni: [] });
+  messaggio(c.filo, "sua", crea("p", c === daCapire
+    ? "Dimmi che lavoro fai e che cosa vuoi sapere. Scelgo il contratto e ti rispondo con la frase esatta da cui viene la risposta. Se non è chiaro, te lo chiedo."
+    : "Chiedi quello che vuoi sapere sul contratto. Ogni risposta mostra la frase esatta da cui viene; se il contratto non lo dice, te lo dico."));
 }
 
 function apri(c) {
@@ -123,7 +169,7 @@ function apri(c) {
   $("nome").textContent = c.nome;
   $("filo").replaceChildren(c.filo);
   $("filo").scrollTop = $("filo").scrollHeight;
-  for (const b of $("contratti").querySelectorAll("button")) b.setAttribute("aria-current", b.value === c.ccnl);
+  for (const b of $("contratti").querySelectorAll("button")) b.setAttribute("aria-current", b.value === (c.ccnl ?? ""));
   document.body.classList.add("in-chat"); // sul telefono si vede l'elenco oppure la chat
   mostraVersioni();
   mostraEsempi();
@@ -135,30 +181,32 @@ async function carica() {
     const r = await fetch("/api/versioni");
     if (r.ok) versioni = await r.json();
   } catch {}
-  const contratti = new Map();
+  const perCodice = new Map();
   for (const v of versioni) {
-    const c = contratti.get(v.ccnl) ?? { ccnl: v.ccnl, versioni: [], giorno: oggi };
+    const c = perCodice.get(v.ccnl) ?? { ccnl: v.ccnl, versioni: [], giorno: oggi };
     c.versioni.push(v);
-    c.nome = v.nome; // vale il nome della versione più recente
-    contratti.set(v.ccnl, c);
+    c.nome = breve(v.nome); // vale il nome della versione più recente
+    perCodice.set(v.ccnl, c);
   }
-  if (!contratti.size) {
+  contratti = [...perCodice.values()];
+  if (!contratti.length) {
     $("nome").textContent = "Nessun contratto disponibile";
     $("filo").append(crea("p", "Controlla che il database sia avviato e che i contratti siano caricati, poi ricarica la pagina.", "info"));
     document.body.classList.add("in-chat");
     $("testo").disabled = $("invia").disabled = $("data").disabled = true;
     return;
   }
-  for (const c of contratti.values()) {
+  // Con un contratto solo non c'è niente da capire
+  for (const c of contratti.length > 1 ? [daCapire, ...contratti] : contratti) {
     ricomincia(c);
     const b = bottone("", "", () => { apri(c); $("testo").focus({ preventScroll: true }); });
-    b.value = c.ccnl;
-    b.append(crea("strong", c.nome), crea("span", c.versioni.map((v) => `${v.valido_dal.slice(0, 4)}\u2011${v.valido_al.slice(0, 4)}`).join(" e ")));
+    b.value = c.ccnl ?? "";
+    b.append(crea("strong", c.nome), crea("span", c === daCapire ? "Scrivi che lavoro fai" : c.versioni.map((v) => `${v.valido_dal.slice(0, 4)}\u2011${v.valido_al.slice(0, 4)}`).join(" e ")));
     const li = crea("li");
     li.append(b);
     $("contratti").append(li);
   }
-  apri(contratti.values().next().value);
+  apri(contratti[0]);
 }
 
 $("data").oninput = () => { if ($("data").value) { aperto.giorno = $("data").value; mostraVersioni(); } };
