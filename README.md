@@ -93,7 +93,7 @@ mismatch, and two totals misprinted in the official PDF.
 
 ## Online demo
 
-[`demo/`](demo) is a chat for any PHP hosting, with one conversation per agreement. It opens on recorded answers, free to browse. A
+[`demo/`](demo) is a chat for any PHP hosting, with one conversation per agreement and one for people who do not know theirs. It opens on recorded answers, free to browse. A
 visitor can switch the LLM on by pasting their own Anthropic key, which is sent with each question and never stored.
 
 ```bash
@@ -118,6 +118,10 @@ agreement calls "paga base nazionale conglobata". Citation checks and calculatio
 **It also reads the date from the question**, while in the app the user picks it. "In 2024" selects the agreement in force then; "I was hired in
 2020" must not. Code checks the date, filters the articles, and the chat shows the day used, so a wrong guess is visible.
 
+**It can work out the agreement too.** In the chat "Non so quale contratto", one more LLM call picks it from what the visitor says about their
+job, and must copy the words it relied on. If code cannot find them in the visitor's messages, the demo asks instead of guessing. The chat
+shows those words, and the visitor can switch agreement.
+
 One run on the four real agreements (137 questions, 276 LLM calls, about $0.42):
 
 | Question set | Correct answers | Correct refusals |
@@ -132,7 +136,17 @@ One run on the four real agreements (137 questions, 276 LLM calls, about $0.42):
 | [Similar cases, written to check that fix](eval/risultati/demo-casi-simili.md) | 3 of 3 | 3 of 3 |
 | [Follow-up questions in a chat](eval/risultati/demo-chat.md) | 10 of 10 (first run: 9) | 2 of 2 |
 
-**What the first run got wrong.** Two misses came from one bug in my own check, which rejected harmless words such as "how much" when the LLM
+Then 18 questions sent without saying which agreement applies (45 LLM calls, about $0.04):
+
+| Question set | Right agreement, or right to ask | Correct answers | Correct refusals |
+| --- | --- | --- | --- |
+| [Agreement worked out from the question](eval/risultati/demo-contratto.md) | 18 of 18 (first run: 17) | 12 of 12 (first run: 11) | 6 of 6 |
+
+The miss was my check, not the LLM: it copied "la signora che mi pulisce casa" where the question said "alla signora", so the demo asked which
+agreement. Code now forgives a different article at the start of the copied words, nothing else, and I asked only that question again. I wrote
+these questions myself and they are few: real visitors will describe their jobs in less tidy ways.
+
+**What the first run of the 137 questions got wrong.** Two misses came from one bug in my own check, which rejected harmless words such as "how much" when the LLM
 completed a question. I fixed it and asked only those two again. In one of them the metric had counted as correct an answer about dismissal
 instead of resignation, because the number was in it: I found it by reading. One correct answer was marked wrong because it said "at the most
 they are ten", a wording the expected values did not include; I added it.
@@ -317,8 +331,8 @@ Updated by hand: new ideas go at the bottom of the right group.
 
 **Understanding the question**
 
-- [ ] Work out the agreement from the question ("I work in retail, how much notice...") instead of asking the user to select it. If the
-      question does not say, ask.
+- [x] Demo: work out the agreement from the question ("I work in retail, how much notice..."). If the question does not say, ask.
+- [ ] Do the same in the app, where the user still selects it.
 - [ ] Go beyond matching words, in the demo too: agents that work out what is being asked, split it if needed and route each part to the
       right agreement, search or calculation.
 - [x] Remember previous messages in the demo. The app already does.
