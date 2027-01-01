@@ -19,7 +19,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -42,7 +42,7 @@ jobs:
           fi
           corpo=$(sha256sum demo.zip | cut -d' ' -f1)
           # Si riprova solo se il server non risponde (il firewall a volte blocca GitHub per qualche minuto) o è occupato
-          for tentativo in 1 2 3; do
+          for tentativo in $(seq 10); do
             ora=$(date +%s)
             firma=$(printf '%s.%s.%s' "$ora" "$GITHUB_SHA" "$corpo" | openssl dgst -sha256 -hmac "$DEPLOY_SECRET" -r | cut -d' ' -f1)
             codice=0
@@ -55,7 +55,7 @@ jobs:
               [ "$stato" = 409 ] || { echo "::error::Deploy fallito (HTTP $stato)"; exit 1; }
             fi
             echo "::warning::Tentativo $tentativo non riuscito (curl $codice, HTTP $stato)"
-            [ "$tentativo" -eq 3 ] || sleep 30
+            [ "$tentativo" -eq 10 ] || sleep 45
           done
           echo "::error::Il server non ha risposto: rilancia tra qualche minuto"
           exit 1
