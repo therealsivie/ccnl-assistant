@@ -10,6 +10,7 @@ const TENTATIVI = 2; // una frase copiata male si corregge quasi sempre richiede
 const CONTATORE = __DIR__ . '/contatore.php';
 const PROTEZIONE = "<?php exit; ?>\n"; // aperti dal browser, il contatore e i contratti non mostrano niente
 const INVENTATO = 'servizi-digitali'; // il contratto che sta in istruzioni.json
+const DA_CAPIRE = 'da-capire'; // la chat in cui il contratto si ricava dalla domanda
 const SENZA_RICERCA = 40000; // sotto questa lunghezza l'LLM riceve il contratto intero
 const QUANTI = 12; // gli articoli passati all'LLM: più degli 8 dell'app, perché qui mancano i vettori
 const DALLA_DOMANDA = 3; // in più, se la sola domanda ne trova altri
@@ -262,12 +263,68 @@ function trova(array $c, object $istruzioni, string $domanda, string $chat, stri
     return [$giorno, $chiesta, $in_vigore, $domanda];
 }
 
-function rispondi(array $c, string $contratto, string $domanda, string $chat, string $oggi): array
+/**
+ * Il contratto di cui parla la domanda, oppure "incerto" o "assente", e le parole da cui si capisce.
+ * Quelle parole devono averle scritte la persona: altrimenti il contratto è tirato a indovinare, e si chiede.
+ */
+function quale_contratto(array $c, object $istruzioni, string $domanda, $precedenti, string $attuale): array
+{
+    $elenco = '';
+    foreach ($istruzioni->contratti as $id => $descrizione) {
+        $elenco .= "- $id: $descrizione\n";
+    }
+    $chat = conversazione($precedenti);
+    $messaggio = "<contratti>\n$elenco</contratti>\n\n" . ($chat === '' ? '' : "<conversazione>\n$chat</conversazione>\n\n")
+        . ($attuale === '' ? '' : "Contratto attuale: $attuale\n\n") . "<domanda>\n$domanda\n</domanda>";
+    $esito = interroga($c, $istruzioni, $istruzioni->sistema_contratto, $istruzioni->schema_contratto, $messaggio);
+    $scelto = is_string($esito->contratto ?? null) ? $esito->contratto : 'incerto';
+    if ($scelto === $attuale || $scelto === 'incerto') {
+        return [$attuale === '' ? 'incerto' : $attuale, null]; // senza un altro lavoro si resta dove si era
+    }
+    $piatto = fn($testo) => trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($testo, 'UTF-8')));
+    $scritto = $domanda;
+    foreach (is_array($precedenti) ? array_slice($precedenti, -MAX_SCAMBI) : [] as $s) {
+        $scritto .= is_string($s->domanda ?? null) ? "\n{$s->domanda}" : '';
+    }
+    $indizio = is_string($esito->indizio ?? null) ? trim($esito->indizio) : '';
+    $vero = $piatto($indizio) !== '' && strpos(" {$piatto($scritto)} ", " {$piatto($indizio)} ") !== false;
+    if (!$vero) {
+        return ['incerto', null];
+    }
+    return [disponibile($scelto) ? $scelto : 'assente', $indizio];
+}
+
+function disponibile(string $contratto): bool
+{
+    return preg_match('/^[a-z-]{2,40}$/D', $contratto) && is_file(__DIR__ . "/contratti/$contratto.php");
+}
+
+/** La chat "Non so quale contratto": prima lo capisce, poi risponde come nelle altre. Se non è chiaro lo chiede. */
+function capisci_e_rispondi(array $c, string $domanda, $precedenti, string $attuale, string $oggi): array
+{
+    if (!$c['personale']) {
+        conta($c, 1, 1);
+    }
+    $istruzioni = json_decode(file_get_contents(__DIR__ . '/istruzioni.json'));
+    [$contratto, $indizio] = quale_contratto($c, $istruzioni, $domanda, $precedenti, $attuale);
+    $domande = [
+        'incerto' => "Dipende dal contratto. Che lavoro fai, e per chi? Scrivimelo, oppure scegli il contratto: il nome è in busta paga.",
+        'assente' => 'Il contratto di cui parli non è tra quelli che conosco. Per ora ho questi:',
+    ];
+    if (isset($domande[$contratto])) {
+        return ['risposta' => $domande[$contratto], 'calcolata' => false, 'fonti' => [], 'contratto' => $contratto];
+    }
+    return rispondi($c, $contratto, $domanda, conversazione($precedenti), $oggi, 0)
+        + ['contratto' => $contratto] + ($indizio === null ? [] : ['indizio' => $indizio]);
+}
+
+/** $nuove: quante domande contare, zero se questa è già stata contata. */
+function rispondi(array $c, string $contratto, string $domanda, string $chat, string $oggi, int $nuove = 1): array
 {
     // Con la propria chiave spende chi la mette: niente limiti nostri
     $paga = fn(int $domande) => $c['personale'] ? null : conta($c, $domande, 1);
     $istruzioni = json_decode(file_get_contents(__DIR__ . '/istruzioni.json'));
-    $paga(1);
+    $paga($nuove);
     [$giorno, $chiesta, $articoli, $completa] = trova($c, $istruzioni, $domanda, $chat, $oggi, carica($istruzioni, $contratto));
     $sempre = ['data' => $giorno] + ($completa === $domanda ? [] : ['capita' => $completa]);
     $rifiuto = ['risposta' => NON_LO_SO, 'calcolata' => false, 'fonti' => []] + $sempre;
@@ -355,8 +412,11 @@ try {
         invia(422, ['errore' => 'La data non è valida.']);
     }
     $contratto = is_string($richiesta->contratto ?? null) ? $richiesta->contratto : INVENTATO;
-    $noto = preg_match('/^[a-z-]{2,40}$/D', $contratto) && is_file(__DIR__ . "/contratti/$contratto.php");
-    if ($contratto !== INVENTATO && !$noto) {
+    if ($contratto === DA_CAPIRE) {
+        $attuale = is_string($richiesta->attuale ?? null) && disponibile($richiesta->attuale) ? $richiesta->attuale : '';
+        invia(200, capisci_e_rispondi($c, $domanda, $richiesta->precedenti ?? null, $attuale, $oggi));
+    }
+    if ($contratto !== INVENTATO && !disponibile($contratto)) {
         invia(422, ['errore' => 'Questo contratto non è disponibile.']);
     }
     invia(200, rispondi($c, $contratto, $domanda, conversazione($richiesta->precedenti ?? null), $oggi));

@@ -424,6 +424,71 @@ def test_una_domanda_completata_male_non_si_usa(sito, completa):
     assert ProviderFinto.ricevute[1]["messages"][0]["content"].endswith("<domanda>\nE per i part-time?\n</domanda>")
 
 
+@pytest.fixture
+def negozio(sito, tmp_path):
+    """Il sito con due contratti veri, qui con il testo di quello inventato."""
+    sito.configura()
+    (tmp_path / "contratti").mkdir()
+    for nome in ("commercio", "domestico"):
+        testo = prepara_testo([replace(c, ccnl=nome) for c in CHUNK])
+        (tmp_path / "contratti" / f"{nome}.php").write_text(testo, encoding="utf-8", newline="\n")
+
+    def chiedi(domanda: str, scelta: dict[str, Any], **altro: Any) -> dict[str, Any]:
+        ProviderFinto.ricevute.clear()
+        ProviderFinto.risposte = [(200, scelta), (200, {}), (200, esito("nessuno", "x", nel_testo=False))]
+        return sito.invia({"contratto": "da-capire", "domanda": domanda, "data": "2026-06-15"} | altro).json()
+
+    return chiedi
+
+
+def test_il_contratto_si_capisce_dalla_domanda(negozio):
+    scelta = {"contratto": "commercio", "indizio": "lavoro in un negozio"}
+    dati = negozio("Lavoro in un  negozio: quante ferie ho?", scelta)
+    assert (dati["contratto"], dati["indizio"], dati["risposta"]) == ("commercio", "lavoro in un negozio", NON_LO_SO)
+    prima, *altre = ProviderFinto.ricevute
+    assert "- domestico: Lavoro domestico: chi lavora in casa" in prima["messages"][0]["content"]
+    assert len(altre) == 2 and "commercio:art-" in altre[1]["messages"][0]["content"]
+
+
+@pytest.mark.parametrize(
+    ("contratto", "indizio", "atteso"),
+    [
+        ("commercio", "sono un commesso", "incerto"),  # parole che la persona non ha scritto
+        ("commercio", "lavoro in un neg", "incerto"),  # una parola a metà
+        ("commercio", " ", "incerto"),
+        ("commercio", None, "incerto"),
+        ("incerto", "lavoro in un negozio", "incerto"),
+        (None, None, "incerto"),
+        ("assente", "negozio", "assente"),
+        ("ced", "negozio", "assente"),  # conosciuto, ma il testo non è stato caricato
+        ("../istruzioni", "negozio", "assente"),
+    ],
+)
+def test_se_il_contratto_non_e_chiaro_si_chiede(negozio, contratto, indizio, atteso):
+    dati = negozio("Lavoro in un negozio: quante ferie ho?", {"contratto": contratto, "indizio": indizio})
+    assert dati["contratto"] == atteso and dati["fonti"] == [] and "data" not in dati
+    assert len(ProviderFinto.ricevute) == 1  # non si paga una risposta su un contratto tirato a indovinare
+
+
+def test_la_chat_resta_sul_contratto_finche_non_si_cambia_lavoro(negozio):
+    prima = [{"domanda": "Faccio la colf: quante ferie ho?", "risposta": "26 giorni. Lavoro in un negozio."}]
+    for incerto in ({"contratto": "incerto", "indizio": None}, {"contratto": "domestico", "indizio": None}):
+        dati = negozio("E di prova?", incerto, attuale="domestico", precedenti=prima)
+        assert dati["contratto"] == "domestico" and "indizio" not in dati
+    cambiato = {"contratto": "commercio", "indizio": "in un negozio"}
+    assert negozio("E in un negozio?", cambiato, attuale="domestico", precedenti=prima)["contratto"] == "commercio"
+    # L'indizio deve venire dalla persona, non da una risposta
+    assert negozio("E di prova?", cambiato, attuale="", precedenti=prima)["contratto"] == "incerto"
+    della_colf = {"contratto": "domestico", "indizio": "Faccio la colf"}
+    assert negozio("E di prova?", della_colf, attuale="ced", precedenti=prima)["contratto"] == "domestico"
+
+
+def test_capire_il_contratto_conta_nei_limiti(negozio, tmp_path):
+    negozio("Lavoro in un negozio: quante ferie ho?", {"contratto": "commercio", "indizio": "negozio"})
+    stato = json.loads((tmp_path / "contatore.php").read_text(encoding="utf-8").split("\n", 1)[1])
+    assert stato["oggi"] == 3 and list(stato["persone"].values()) == [1]  # una domanda, tre chiamate
+
+
 @pytest.mark.parametrize("precedenti", [None, [], "x", [1, {"domanda": "Solo questa?"}]])
 def test_senza_conversazione_la_ricerca_resta_quella_di_prima(sito, precedenti):
     sito.configura()

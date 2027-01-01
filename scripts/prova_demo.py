@@ -29,7 +29,9 @@ APERTURA = (
 def chiedi(indirizzo: str, ccnl: str, chiave: str, caso: Caso) -> dict[str, Any]:
     # La data è il giorno in cui si fa la domanda: a quale periodo si riferisce lo deve capire la demo
     corpo: dict[str, Any] = {"contratto": ccnl, "domanda": caso.domanda, "data": str(caso.data), "chiave": chiave}
-    precedenti = caso.precedenti or ((APERTURA,) if ccnl == "ced" else ())
+    if caso.contratto:  # lo deve capire la demo
+        corpo |= {"contratto": "da-capire", "attuale": caso.attuale}
+    precedenti = caso.precedenti or ((APERTURA,) if ccnl == "ced" and not caso.contratto else ())
     corpo["precedenti"] = [{"domanda": d, "risposta": r} for d, r in precedenti]
     risposta = httpx2.post(f"{indirizzo}/llm/chiedi.php", json=corpo, timeout=110).json()
     return {"domanda": caso.domanda, "chiesta": str(caso.data), **risposta}
@@ -51,14 +53,21 @@ def main(serie: str, *indirizzi: str) -> None:
     for c in casi:
         r = salvate[c.domanda, str(c.data)]
         esiti.append(Esito(c, r["risposta"], tuple(dict.fromkeys(id_articolo(f["id"]) for f in r["fonti"]))))
+    misure = riepilogo(esiti)
+    if da_capire := [c for c in casi if c.contratto]:
+        giusti = sum(salvate[c.domanda, str(c.data)].get("contratto") == c.contratto for c in da_capire)
+        misure = {"contratto giusto": (giusti, len(da_capire))} | misure
     righe = [f"# Risposte della demo ({date.today()})", "", "| Misura | Risultato |", "| --- | --- |"]
-    righe += [f"| {nome} | {quanti} su {totale} |" for nome, (quanti, totale) in riepilogo(esiti).items()]
+    righe += [f"| {nome} | {quanti} su {totale} |" for nome, (quanti, totale) in misure.items()]
     righe += ["", "| Domanda | Chiesta il | Giorno capito | Attesa | Ottenuta | Citati |"]
     righe.append("| --- | --- | --- | --- | --- | --- |")
     for e in esiti:
-        giorno = salvate[e.caso.domanda, str(e.caso.data)]["data"]
+        r = salvate[e.caso.domanda, str(e.caso.data)]
+        giorno = r.get("data", "nessuno")  # se chiede quale contratto non arriva a cercare il giorno
         citati = ", ".join(articolo(id_) for id_ in e.citazioni) or "nessuno"
         testo = " ".join(e.risposta.split()).replace("|", "\\|")
+        if e.caso.contratto:
+            citati += f" ({r.get('contratto')})"
         righe.append(f"| {e.caso.domanda} | {e.caso.data} | {giorno} | {e.caso.risposta} | {testo} | {citati} |")
     (RISULTATI / f"demo-{serie}.md").write_text("\n".join(righe) + "\n", encoding="utf-8", newline="\n")
 

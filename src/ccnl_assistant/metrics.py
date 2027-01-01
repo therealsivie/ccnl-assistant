@@ -25,6 +25,9 @@ class Caso:
     # Il resto della regola, se tacerlo inganna: almeno uno per ogni gruppo. Vuoto = non si misura
     anche: tuple[tuple[str, ...], ...] = ()
     precedenti: tuple[tuple[str, str], ...] = ()  # domande e risposte già fatte nella stessa chat
+    # Solo nella chat che capisce il contratto: quale deve scegliere ("incerto" e "assente" compresi) e quello di prima
+    contratto: str | None = None
+    attuale: str | None = None
 
 
 def leggi_casi(percorso: Path) -> list[Caso]:
@@ -40,6 +43,8 @@ def leggi_casi(percorso: Path) -> list[Caso]:
                 valori=tuple(dati["valori"]),
                 anche=tuple(tuple(gruppo) for gruppo in dati.get("anche", [])),
                 precedenti=tuple((d, r) for d, r in dati.get("precedenti", [])),
+                contratto=dati.get("contratto"),
+                attuale=dati.get("attuale"),
             )
         )
     return casi

@@ -48,3 +48,8 @@ def test_l_app_e_la_demo_hanno_la_stessa_grafica():
     # Due copie, perché si pubblicano in posti diversi: chi ne cambia una deve cambiare anche l'altra
     demo_css, app_css = Path("demo/demo.css"), Path("src/ccnl_assistant/static/stile.css")
     assert demo_css.read_bytes() == app_css.read_bytes()
+
+
+def test_la_scelta_del_contratto_conosce_tutti_quelli_della_demo():
+    valori = demo.SceltaContratto.model_json_schema()["properties"]["contratto"]["enum"]
+    assert valori == [*demo.REALI, "incerto", "assente"] and demo.CHI_RIGUARDA.keys() == demo.REALI.keys()

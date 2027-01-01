@@ -59,6 +59,8 @@ h1, h2, h3 { margin: 0; font-weight: 400; letter-spacing: -0.02em; }
 @keyframes attesa { to { opacity: .45; } }
 .stato { display: block; margin-top: 6px; text-align: right; font-size: 12px; color: var(--tenue); }
 .capita { margin: 0 0 4px; text-align: left; }
+.citazione ~ .capita, p ~ .capita { margin: 8px 0 0; }
+.cambia { padding: 0; font-size: 12px; color: var(--tenue); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; }
 
 .citazione { margin-top: 8px; background: var(--fondo); border-left: 4px solid var(--accento); border-radius: 4px; }
 .citazione summary { display: block; padding: 7px 10px 8px; cursor: pointer; }

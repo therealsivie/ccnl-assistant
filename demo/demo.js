@@ -2,6 +2,8 @@
 // Solo con l'LLM acceso chiama il server: llm/chiedi.php.
 const reali = Boolean(window.REALI); // i contratti veri stanno solo sul sito: senza, resta quello inventato
 const contratti = window.REALI ?? [{ id: "servizi-digitali", nome: "Contratto inventato", ...window.DATI }];
+// Una chat in più, senza un contratto suo: lo capisce il server dalla domanda
+const daCapire = { id: "da-capire", nome: "Non so quale contratto", versioni: [], domande: [], confronti: [], articoli: {} };
 const $ = (id) => document.getElementById(id);
 const crea = (tag, testo = "", classe = "") => Object.assign(document.createElement(tag), { textContent: testo, className: classe });
 const bottone = (testo, classe, premuto) => Object.assign(crea("button", testo, classe), { type: "button", onclick: premuto });
@@ -121,17 +123,46 @@ function cerca(c, testo) {
   const uguali = c.domande.filter((d) => tokenizza(d.domanda).join(" ") === cercata);
   if (uguali.length) return registrata(c, uguali.sort((a, b) => b.data.localeCompare(a.data))[0]);
   const mia = domandaIn(c, testo);
-  const simili = classifica(testo, c.domande, (d) => d.domanda, 3);
+  // Nella chat senza contratto si cerca tra le domande di tutti, e la risposta si apre nella chat giusta
+  const voci = (c === daCapire ? contratti : [c]).flatMap((di) => di.domande.map((d) => ({ di, d })));
+  const simili = classifica(testo, voci, (v) => v.d.domanda, 3);
   const riga = crea("div", "", "risposte-rapide");
-  riga.append(...simili.map((d) => bottone(etichetta(c, d), "", () => registrata(c, d))));
+  riga.append(...simili.map(({ di, d }) => bottone((di === c ? "" : `${di.nome}: `) + etichetta(di, d), "", () => {
+    if (di !== c) apri(di);
+    registrata(di, d);
+  })));
   const come = $("accesso").hidden ? "" : " Per farla davvero accendi l'LLM.";
   messaggio(c, "sua", crea("p", `Questa domanda non è tra quelle registrate.${come}${simili.length ? " Le più simili:" : ""}`), riga);
   mostraDa(c, mia);
 }
 
-async function chiedi(c, domanda) {
+// I contratti tra cui scegliere: la stessa domanda si rifà a quello premuto
+function scelte(c, domanda) {
+  const riga = crea("div", "", "risposte-rapide");
+  riga.append(...contratti.filter((x) => x.id !== c.scelto).map((x) => bottone(x.nome, "", () => {
+    if ($("invia").disabled || !pronto()) return;
+    c.scambi = c.scambi.filter((s) => s.domanda !== domanda); // la risposta di prima riguardava un altro contratto
+    scegli(c, x.id);
+    chiedi(c, domanda, x.id);
+  })));
+  return riga;
+}
+
+function scegli(c, id) {
+  c.scelto = id;
+  if (c === aperto) $("periodo").textContent = sottotitolo(c);
+}
+
+// Il contratto è una deduzione: si mostra da che cosa nasce e si può cambiare
+function contrattoCapito(c, domanda, indizio) {
+  const nome = contratti.find((x) => x.id === c.scelto).nome;
+  const cambia = bottone("Non è il mio contratto", "cambia", () => cambia.replaceWith(scelte(c, domanda)));
+  return [crea("small", `Ho scelto ${nome} perché hai scritto «${indizio}». Controlla che sia quello in busta paga.`, "stato capita"), cambia];
+}
+
+async function chiedi(c, domanda, contratto = c.id) {
   const mia = domandaIn(c, domanda);
-  const attesa = messaggio(c, "sua", crea("p", "Leggo il contratto…", "attesa"));
+  const attesa = messaggio(c, "sua", crea("p", contratto === daCapire.id ? "Cerco il contratto giusto…" : "Leggo il contratto…", "attesa"));
   mostraDa(c, mia);
   $("invia").disabled = true;
   let contenuto, giorno;
@@ -139,16 +170,23 @@ async function chiedi(c, domanda) {
     const r = await fetch("llm/chiedi.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contratto: c.id, domanda, precedenti: c.scambi, ...(serveChiave && { chiave: $("chiave").value.trim() }) }),
+      body: JSON.stringify({ contratto, domanda, attuale: c.scelto, precedenti: c.scambi, ...(serveChiave && { chiave: $("chiave").value.trim() }) }),
     });
     const dati = await r.json();
     if (!r.ok) throw new Error(dati.errore);
     giorno = dati.data; // lo ricava il server dalla domanda: si mostra sempre, così un errore si vede
-    const stato = dati.calcolata ? "Generata adesso, calcolata dal programma" : "Generata adesso";
-    ricorda(c, dati.capita ?? domanda, dati.risposta, giorno);
+    const daScegliere = ["incerto", "assente"].includes(dati.contratto);
+    if (dati.contratto) scegli(c, daScegliere ? undefined : dati.contratto);
+    // Nella chat che cambia contratto, sotto ogni risposta resta scritto da quale viene
+    const daDove = c.scelto ? `${contratti.find((x) => x.id === c.scelto).nome}. ` : "";
+    const stato = `${daDove}Generata adesso${dati.calcolata ? ", calcolata dal programma" : ""}`;
+    const intera = dati.capita ?? domanda;
+    ricorda(c, intera, dati.risposta, giorno);
     // Se la domanda è stata completata con quelle di prima si mostra come: un fraintendimento si vede subito
     const capita = dati.capita ? [crea("small", `Ho capito: «${dati.capita}»`, "stato capita")] : [];
-    contenuto = [...capita, crea("p", dati.risposta), ...dati.fonti.map((f) => citazione(f.articolo ?? c.articoli[f.id], f.passaggi)), crea("small", stato, "stato")];
+    const scelto = dati.indizio ? contrattoCapito(c, intera, dati.indizio) : [];
+    contenuto = daScegliere ? [crea("p", dati.risposta), scelte(c, intera)]
+      : [...capita, crea("p", dati.risposta), ...dati.fonti.map((f) => citazione(f.articolo ?? c.articoli[f.id], f.passaggi)), ...scelto, crea("small", stato, "stato")];
   } catch (errore) {
     const guasto = errore instanceof TypeError || errore instanceof SyntaxError;
     contenuto = [crea("p", guasto ? "Il server non risponde. Riprova tra poco." : errore.message)];
@@ -194,10 +232,15 @@ function elenca(c) {
   }));
 }
 
+function sottotitolo(c) {
+  if (c !== daCapire) return `Contratto ${c.versioni.map(anni).join(" e ")}`;
+  return c.scelto ? `Ora leggo: ${contratti.find((x) => x.id === c.scelto).nome}` : "Lo capisco dal lavoro che fai";
+}
+
 function apri(c) {
   aperto = c;
   $("nome").textContent = c.nome;
-  $("periodo").textContent = `Contratto ${c.versioni.map(anni).join(" e ")}`;
+  $("periodo").textContent = sottotitolo(c);
   $("filo").replaceChildren(c.filo);
   $("filo").scrollTop = 0;
   for (const b of $("contratti").querySelectorAll("button")) b.setAttribute("aria-current", b.value === c.id);
@@ -212,10 +255,12 @@ function prepara(c) {
   c.filo.append(crea("p", reali
     ? "I testi vengono da fonti pubbliche, come l'archivio dei contratti del CNEL, e sono convertiti in automatico: fa fede quello ufficiale."
     : "Questo contratto è inventato, scritto con la struttura di quelli veri.", "info"));
-  messaggio(c, "sua", crea("p", "Chiedimi di paga, ferie, malattia o preavviso. Ti rispondo citando l'articolo in vigore quel giorno. Se nel contratto non c'è, te lo dico."));
+  messaggio(c, "sua", crea("p", c === daCapire
+    ? "Dimmi che lavoro fai e che cosa vuoi sapere, per esempio: «Lavoro in un negozio, quanti giorni di ferie ho?». Scelgo il contratto e ti rispondo citando l'articolo. Se non è chiaro, te lo chiedo."
+    : "Chiedimi di paga, ferie, malattia o preavviso. Ti rispondo citando l'articolo in vigore quel giorno. Se nel contratto non c'è, te lo dico."));
   const b = bottone("", "", () => { apri(c); $("testo").focus({ preventScroll: true }); });
   b.value = c.id;
-  b.append(crea("strong", c.nome), crea("span", `${c.domande.length} domande con risposta registrata`));
+  b.append(crea("strong", c.nome), crea("span", c === daCapire ? "Scrivi che lavoro fai" : `${c.domande.length} domande con risposta registrata`));
   const li = crea("li");
   li.append(b);
   $("contratti").append(li);
@@ -225,6 +270,14 @@ function prepara(c) {
 function mostraChiave() {
   document.body.classList.remove("in-chat");
   $("chiave").focus();
+}
+
+// Vero se si può chiamare l'LLM; se manca la chiave la chiede
+function pronto() {
+  if (!acceso) accendi(true);
+  if (!serveChiave || $("chiave").value.trim()) return true;
+  mostraChiave();
+  return false;
 }
 
 function accendi(si) {
@@ -267,10 +320,11 @@ $("modulo").onsubmit = (e) => {
   e.preventDefault();
   const testo = $("testo").value.trim();
   if (testo.length < 3 || $("invia").disabled) return;
-  if (acceso && serveChiave && !$("chiave").value.trim()) return mostraChiave();
+  if (acceso && !pronto()) return;
   $("testo").value = "";
   acceso ? chiedi(aperto, testo) : cerca(aperto, testo);
 };
+if (reali) prepara(daCapire); // con un contratto solo non c'è niente da capire
 contratti.forEach(prepara);
 apri(contratti[0]);
 if (aperto.domande.length) registrata(aperto, ordinate(aperto)[0]); // una prima risposta già in vista
