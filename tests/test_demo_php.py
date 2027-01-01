@@ -470,6 +470,23 @@ def test_se_il_contratto_non_e_chiaro_si_chiede(negozio, contratto, indizio, att
     assert len(ProviderFinto.ricevute) == 1  # non si paga una risposta su un contratto tirato a indovinare
 
 
+@pytest.mark.parametrize(
+    ("indizio", "atteso", "mostrato"),
+    [
+        ("la signora che pulisce casa", "domestico", "signora che pulisce casa"),  # nella domanda è "alla signora"
+        ("L'anziano", "domestico", "anziano"),  # nella domanda è "all'anziano"
+        ("la signora che stira", "incerto", None),
+        ("signora pulisce casa", "incerto", None),  # l'articolo si perdona solo all'inizio
+        ("la", "incerto", None),
+        ("la ", "incerto", None),
+    ],
+)
+def test_nell_indizio_puo_cambiare_solo_l_articolo_iniziale(negozio, indizio, atteso, mostrato):
+    domanda = "Quante ferie spettano alla signora che pulisce casa all'anziano?"
+    dati = negozio(domanda, {"contratto": "domestico", "indizio": indizio})
+    assert (dati["contratto"], dati.get("indizio")) == (atteso, mostrato)
+
+
 def test_la_chat_resta_sul_contratto_finche_non_si_cambia_lavoro(negozio):
     prima = [{"domanda": "Faccio la colf: quante ferie ho?", "risposta": "26 giorni. Lavoro in un negozio."}]
     for incerto in ({"contratto": "incerto", "indizio": None}, {"contratto": "domestico", "indizio": None}):

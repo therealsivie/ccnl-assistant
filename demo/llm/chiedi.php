@@ -287,8 +287,11 @@ function quale_contratto(array $c, object $istruzioni, string $domanda, $precede
         $scritto .= is_string($s->domanda ?? null) ? "\n{$s->domanda}" : '';
     }
     $indizio = is_string($esito->indizio ?? null) ? trim($esito->indizio) : '';
-    $vero = $piatto($indizio) !== '' && strpos(" {$piatto($scritto)} ", " {$piatto($indizio)} ") !== false;
-    if (!$vero) {
+    $vero = fn($i) => $piatto($i) !== '' && strpos(" {$piatto($scritto)} ", " {$piatto($i)} ") !== false;
+    if (!$vero($indizio)) { // "la signora" per "alla signora": si toglie l'articolo iniziale, il resto deve esserci
+        $indizio = preg_replace("/^(?:(?:un|(?:a|da|de|ne|su)?l{1,2})['’]\\s*|(?:il|lo|la|i|gli|le|uno?|una)\\s+)/iu", '', $indizio);
+    }
+    if (!$vero($indizio)) {
         return ['incerto', null];
     }
     return [disponibile($scelto) ? $scelto : 'assente', $indizio];
