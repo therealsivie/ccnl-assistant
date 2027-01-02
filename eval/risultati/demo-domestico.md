@@ -5,6 +5,7 @@
 | articolo atteso citato | 19 su 19 |
 | citato solo l'articolo atteso | 16 su 19 |
 | risposta corretta | 19 su 19 |
+| da rileggere: apre con un altro importo | 0 su 4 |
 | risposta completa | 2 su 2 |
 | rifiuti corretti | 4 su 4 |
 | rifiuti sbagliati | 0 su 19 |

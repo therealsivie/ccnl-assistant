@@ -5,6 +5,7 @@
 | articolo atteso citato | 10 su 10 |
 | citato solo l'articolo atteso | 10 su 10 |
 | risposta corretta | 10 su 10 |
+| da rileggere: apre con un altro importo | 0 su 5 |
 | rifiuti corretti | 2 su 2 |
 | rifiuti sbagliati | 0 su 10 |
 

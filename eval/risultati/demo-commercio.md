@@ -5,6 +5,7 @@
 | articolo atteso citato | 25 su 25 |
 | citato solo l'articolo atteso | 25 su 25 |
 | risposta corretta | 25 su 25 |
+| da rileggere: apre con un altro importo | 0 su 8 |
 | risposta completa | 1 su 2 |
 | rifiuti corretti | 3 su 3 |
 | rifiuti sbagliati | 0 su 25 |

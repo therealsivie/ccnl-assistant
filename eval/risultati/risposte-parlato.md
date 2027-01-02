@@ -7,6 +7,7 @@ Modello: `claude-haiku-5-5`.
 | articolo atteso citato | 13 su 16 |
 | citato solo l'articolo atteso | 13 su 16 |
 | risposta corretta | 13 su 16 |
+| da rileggere: apre con un altro importo | 0 su 3 |
 | rifiuti corretti | 4 su 4 |
 | rifiuti sbagliati | 3 su 16 |
 

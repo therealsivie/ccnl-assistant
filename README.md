@@ -222,6 +222,12 @@ and counted the answer as correct. I then read every answer in the app and demo 
 no other wrong figure. Now, when an answer names an amount that starts after the day of the question, code asks once more and picks the amount
 itself.
 
+**The evaluation now flags that kind of answer.** If an answer counted as correct opens with a different amount from the expected one, the
+report lists it to be read by hand. It flags none of the current answers to the 80 questions about an amount (app and demo). On every earlier version of the results saved
+in git it flags four: the wrong one above, and three that named another date's amount first but then gave the right one. It covers euros
+only, because with days and hours it was all false alarms ("on a five-day week, 22 days"), and it misses a wrong amount that comes after
+the right one.
+
 The seven misses left are refusals, and two answers leave out part of the rule. The first eight sets scored 147 of 147 before the app learned to
 read periods and to refuse deduced answers, and 142 now. Three of the seven misses are caused by the new "deduced" check, and it stopped at least
 two answers that the agreement does not give. The others:
@@ -401,7 +407,7 @@ Updated by hand: new ideas go at the bottom of the right group.
 - [x] Accept a quote when the LLM only corrects a grammar mistake in the agreement, without loosening the check on figures.
 - [x] Measure commerce, domestic work and agencies through the demo.
 - [x] Detect incomplete answers, such as paid leave without the hours that replace abolished holidays. Only measured, on ten questions.
-- [ ] Metric: notice when an answer contains the right figure but presents another one as the answer.
+- [x] Metric: flag an answer that contains the right amount but opens with another one.
 - [ ] Accept a quote that skips lines of a list, without letting it join a heading to the wrong line.
 - [ ] Get questions written by someone else, to have an independent check.
 
