@@ -265,6 +265,21 @@ Retrieval with the hybrid method, using the question as typed:
 
 In the app the LLM also rewrites the question, and in that setting the right article was in the first eight every time.
 
+The app was then asked the same 18 questions as the demo, without saying which agreement applies (45 LLM calls, about $0.024):
+
+| Question set | Right agreement, or right to ask | Correct answers | Correct refusals |
+| --- | --- | --- | --- |
+| [Agreement worked out from the question](eval/risultati/risposte-contratto.md) | 18 of 18 | 12 of 12 (first run: 11) | 6 of 6 |
+
+The miss was in the search. "I have the agreement for data-processing centres, level four: what is my base pay?" names the agreement, and for the
+vectors that name resembles every article about such centres: the pay table was 2nd for BM25, 28th for the vectors and 17th after fusion. Code now
+removes the agreement's name from the search, when at least three words of it appear in a row. As a wider check, without the LLM, I added the full
+name to all the questions on the four agreements: the article was in the first eight 75 times out of 77 before and 77 after. Another idea, always keeping the
+top BM25 results, made it worse. I then asked only that question again.
+
+One answer counted as correct is badly worded: on Christmas pay it gives the right 60%, but opens by saying that the agreement has no specific
+rate for Christmas, which is in its list of holidays.
+
 The first one was the actual agreement for Italian data-processing companies (277 articles, some over 40,000 characters).
 Its 2025 renewal lists only what changed, so [`converti_ced.py`](scripts/converti_ced.py) rebuilds the full text from two PDFs.
 The text is not in this repo: [docs/ccnl-reali.md](docs/ccnl-reali.md) (in Italian) explains how to get it.
@@ -333,7 +348,7 @@ Updated by hand: new ideas go at the bottom of the right group.
 
 - [x] Demo: work out the agreement from the question ("I work in retail, how much notice..."). If the question does not say, ask.
 - [x] Do the same in the app, with the same instructions (a test checks that both send the same request).
-- [ ] Measure it in the app: `evaluation risposte --serie contratto`. So far only the demo has been measured.
+- [x] Measure it in the app: `evaluation risposte --serie contratto`.
 - [ ] Go beyond matching words, in the demo too: agents that work out what is being asked, split it if needed and route each part to the
       right agreement, search or calculation.
 - [x] Remember previous messages in the demo. The app already does.
