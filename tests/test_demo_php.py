@@ -17,7 +17,15 @@ from typing import Any
 import httpx2
 import pytest
 
-from ccnl_assistant.assistant import NON_LO_SO, Scambio, componi_correzione, risponde, stesse_parole, verifica
+from ccnl_assistant.assistant import (
+    NON_LO_SO,
+    Scambio,
+    componi_chat,
+    componi_correzione,
+    risponde,
+    stesse_parole,
+    verifica,
+)
 from ccnl_assistant.calcoli import esegui
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.contratto import CHI_RIGUARDA, componi_scelta
@@ -39,7 +47,7 @@ TESTI = {a.id: a.testo for a in ARTICOLI}
 
 
 def esito(articolo: str, passaggio: str, calcolo: dict[str, Any] | None = None, **altro: Any) -> dict[str, Any]:
-    base = {"risposta": "Risposta.", "nel_testo": True, "decorre_dal": None, "calcolo": calcolo}
+    base = {"risposta": "Risposta.", "nel_testo": True, "decorre_dal": None, "calcolo": calcolo, "dedotta": False}
     return base | {"citazioni": [{"articolo": articolo, "passaggio": passaggio}]} | altro
 
 
@@ -404,6 +412,8 @@ def test_la_domanda_si_completa_con_la_conversazione(sito):
     messaggio = ricerca["messages"][0]["content"]
     assert "Domanda (contratto in vigore il 15 giugno 2025): Quanto vale il buono pasto?" in messaggio
     assert "Domanda 2?" in messaggio and "Domanda 1?" not in messaggio  # solo gli ultimi quattro scambi
+    scambi = [Scambio(s["domanda"], s["risposta"], OGGI.replace(year=2025) if "giorno" in s else None) for s in prima]
+    assert componi_chat(scambi) in messaggio  # la stessa conversazione che manda l'app
     assert completa in risposta["messages"][0]["content"] and "Domanda 2?" not in risposta["messages"][0]["content"]
 
 

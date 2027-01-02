@@ -11,10 +11,13 @@ from ccnl_assistant.config import Impostazioni
 
 
 class RicercaLLM(BaseModel):
-    """La domanda tradotta nel linguaggio dei contratti, usata solo per cercare."""
-
-    domanda_completa: str = Field(description="La domanda, comprensibile anche senza leggere la conversazione")
     riscritta: str = Field(description="La domanda riscritta con i termini tipici di un CCNL")
+    giorno: date | None = Field(description="Il giorno a cui si riferisce la domanda; null se è oggi")
+    senza_periodo: str | None = Field(description="La domanda al presente, senza il periodo; null se il giorno è null")
+
+
+class RicercaChatLLM(RicercaLLM):
+    domanda_completa: str = Field(description="La domanda, comprensibile anche senza leggere la conversazione")
 
 
 class Citazione(BaseModel):
@@ -39,6 +42,12 @@ class RispostaLLM(BaseModel):
         description="La data da cui il testo fa valere la regola riportata, anche se è futura. Null se non la indica"
     )
     calcolo: Calcolo | None = Field(description="Solo se la domanda richiede uno di questi calcoli, altrimenti null")
+    dedotta: bool = Field(
+        description="true se nessun passaggio dice la regola per il caso chiesto e la risposta nasce unendo più regole "
+        "o estendendo una regola generale, o scritta per un altro caso, a uno che il testo non nomina. false se un "
+        "passaggio la dice, anche con altre parole: applicarla ai dati della persona, seguire il rinvio di un "
+        "articolo a un altro fornito, sommare o calcolare non è dedurre"
+    )
 
 
 class ErroreLLM(Exception):

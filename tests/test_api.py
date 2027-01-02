@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from datetime import date
 from typing import Any
 
 import pytest
@@ -38,6 +39,15 @@ def test_domanda(client):
         (BUONO_PASTO, "2027-12-31", ["valore nominale di 8 euro"])
     ]
     assert r["calcolata"] is False and r["capita"] is None
+
+
+def test_la_data_della_risposta_puo_venire_dalla_domanda(client):
+    llm = LLMFinto(giorno=date(2023, 12, 31))
+    app.dependency_overrides[dai_llm_o_503] = lambda: llm
+    prima = [{"domanda": "Quanto vale il buono pasto?", "risposta": "Vale 8 euro.", "data": "2026-06-01"}]
+    domanda = {"ccnl": CCNL, "domanda": "E nel 2023?", "data": "2026-06-01", "precedenti": prima}
+    assert client.post("/api/domanda", json=domanda).json()["data"] == "2023-12-31"
+    assert "Domanda (contratto in vigore il 1 giugno 2026): Quanto vale" in llm.richieste[0]
 
 
 def test_la_domanda_completata_torna_alla_pagina(client):

@@ -15,7 +15,7 @@ class LLMContato:
 
     def genera(self, sistema: str, messaggio: str, forma: type[BaseModel]) -> Any:
         self.chiamate += 1
-        return RicercaLLM(domanda_completa="", riscritta=str(self.chiamate))
+        return RicercaLLM(riscritta=str(self.chiamate), giorno=None, senza_periodo=None)
 
 
 def chiedi(llm: LLMContato, cartella: Path, messaggio: str, modello: str = "m", sistema: str = "regole") -> str:

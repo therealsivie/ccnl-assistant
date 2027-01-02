@@ -112,9 +112,11 @@ async function chiedi(c, domanda, contratto = c) {
     const dati = await r.json();
     if (!r.ok) throw new Error(typeof dati.detail === "string" ? dati.detail : "La domanda deve avere tra 3 e 500 caratteri.");
     const intera = dati.capita ?? domanda;
-    precedenti.push({ domanda: intera, risposta: dati.risposta });
+    precedenti.push({ domanda: intera, risposta: dati.risposta, data: dati.data });
     // Se la domanda è stata completata con quelle di prima si mostra come: un fraintendimento si vede subito
     const capita = dati.capita ? [crea("small", `Ho capito: «${dati.capita}»`, "stato capita")] : [];
+    // La domanda può parlare di un altro periodo ("nel 2023"): la data scelta in alto non cambia, ma si dice quale ho letto
+    if (dati.data !== giorno) capita.push(crea("small", `Ho letto il contratto in vigore il ${leggibile(dati.data)}`, "stato capita"));
     contenuto = [...capita, crea("p", dati.risposta), ...dati.fonti.map(citazione)];
     if (dati.calcolata) contenuto.push(crea("small", "Calcolata dal programma con i numeri dell'articolo", "stato"));
     if (c === daCapire && filo === c.filo) {

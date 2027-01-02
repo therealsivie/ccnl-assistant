@@ -53,3 +53,13 @@ def test_l_app_e_la_demo_hanno_la_stessa_grafica():
 
 def test_ogni_contratto_della_demo_ha_una_descrizione():
     assert all(CHI_RIGUARDA[ccnl].startswith(f"{nome}: ") for ccnl, nome in demo.REALI.items())
+
+
+def test_la_demo_usa_le_istruzioni_dell_app():
+    """Chi cambia le istruzioni in src/ deve rifare il file della demo con scripts/demo.py, e rimisurarla."""
+    salvate = json.loads(demo.ISTRUZIONI.read_text(encoding="utf-8"))
+    nuove = demo.istruzioni(salvate["modello"], salvate["impegno"], leggi_cartella(Path("data")))
+    for dati in (salvate, nuove):
+        for nome in ("title", "description"):  # il nome della classe e il suo commento: non sono istruzioni
+            dati["schema"].pop(nome, None)  # pyright: ignore
+    assert json.loads(json.dumps(nuove)) == salvate

@@ -9,7 +9,7 @@ from typing import Any, Literal
 import psycopg
 from pydantic import BaseModel, Field, create_model
 
-from ccnl_assistant.assistant import MAX_SCAMBI, Risposta, Scambio, rispondi
+from ccnl_assistant.assistant import MAX_SCAMBI, Risposta, Scambio, componi_chat, rispondi
 from ccnl_assistant.calcoli import parole
 from ccnl_assistant.db import versioni
 from ccnl_assistant.embeddings import Embedder
@@ -84,14 +84,8 @@ def componi_scelta(
     domanda: str, contratti: Mapping[str, str], precedenti: Sequence[Scambio] = (), attuale: str | None = None
 ) -> str:
     elenco = "".join(f"- {ccnl}: {descrizione}\n" for ccnl, descrizione in contratti.items())
-    # Per capire il lavoro basta l'inizio di ogni messaggio
-    chat = "".join(f"Domanda: {s.domanda[:200]}\nRisposta: {s.risposta[:400]}\n" for s in precedenti[-MAX_SCAMBI:])
-    parti = [f"<contratti>\n{elenco}</contratti>"]
-    if chat:
-        parti.append(f"<conversazione>\n{chat}</conversazione>")
-    if attuale:
-        parti.append(f"Contratto attuale: {attuale}")
-    return "\n\n".join([*parti, f"<domanda>\n{domanda}\n</domanda>"])
+    di_ora = f"Contratto attuale: {attuale}\n\n" if attuale else ""
+    return f"<contratti>\n{elenco}</contratti>\n\n{componi_chat(precedenti)}{di_ora}<domanda>\n{domanda}\n</domanda>"
 
 
 def indizio_vero(indizio: str, scritto: str) -> str | None:

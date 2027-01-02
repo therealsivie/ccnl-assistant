@@ -60,13 +60,14 @@ Connessione = Annotated[psycopg.Connection, Depends(dai_connessione)]
 class ScambioAPI(BaseModel):
     domanda: str = Field(max_length=MAX_DOMANDA)
     risposta: str = Field(max_length=3000)
+    data: date | None = None  # il giorno a cui si riferiva la risposta
 
 
 class Domanda(BaseModel):
     domanda: str = Field(min_length=3, max_length=MAX_DOMANDA)
     ccnl: str | None = Field(default=None, max_length=100)  # uno di /api/versioni; se manca si capisce dalla domanda
     attuale: str | None = Field(default=None, max_length=100)  # se ccnl manca, quello capito prima nella stessa chat
-    data: date | None = None  # se manca, oggi
+    data: date | None = None  # se manca, oggi. Se la domanda parla di un altro periodo, vale quello
     precedenti: list[ScambioAPI] = Field(default=[], max_length=10)  # il server non conserva le chat
 
 
@@ -84,7 +85,7 @@ class FonteAPI(BaseModel):
 
 class RispostaAPI(BaseModel):
     risposta: str
-    data: date
+    data: date  # il giorno a cui si riferisce la risposta: può venire dalla domanda
     fonti: list[FonteAPI]  # vuota quando l'assistente non sa rispondere
     calcolata: bool  # vero se il risultato viene dal codice e non dall'LLM
     capita: str | None  # la domanda completata con la conversazione; null se è quella scritta
@@ -103,7 +104,7 @@ def fai_domanda(
         raise HTTPException(404, "Questo contratto non è caricato.")
     giorno = richiesta.data or date.today()
     try:
-        precedenti = [Scambio(s.domanda, s.risposta) for s in richiesta.precedenti]
+        precedenti = [Scambio(s.domanda, s.risposta, s.data) for s in richiesta.precedenti]
         if richiesta.ccnl:
             scelta = Scelta(richiesta.ccnl)
             esito = rispondi(conn, embedder, llm, richiesta.domanda, richiesta.ccnl, giorno, precedenti)
@@ -117,7 +118,7 @@ def fai_domanda(
     capito = scelta.contratto not in SENZA_CONTRATTO
     return RispostaAPI(
         risposta=esito.testo,
-        data=giorno,
+        data=esito.giorno or giorno,
         fonti=[componi_fonte(f) for f in esito.fonti],
         calcolata=esito.calcolata,
         capita=esito.capita,

@@ -12,7 +12,7 @@ from ccnl_assistant.calcoli import Calcolo
 from ccnl_assistant.contratto import SceltaContratto
 from ccnl_assistant.db import connetti
 from ccnl_assistant.embeddings import DIMENSIONI
-from ccnl_assistant.llm import Citazione, RicercaLLM, RispostaLLM
+from ccnl_assistant.llm import Citazione, RicercaChatLLM, RicercaLLM, RispostaLLM
 from ccnl_assistant.load import carica
 from ccnl_assistant.retrieval import tokenizza
 
@@ -44,17 +44,22 @@ class LLMFinto:
         decorre_dal: date | None = None,
         scelta: tuple[str, str | None] = ("incerto", None),
         completa: str | None = None,
+        giorno: date | None = None,
+        senza_periodo: str | None = None,
+        dedotta: bool = False,
     ):
         self.messaggio = ""
         self.richieste: list[str] = []
         self._scelta = scelta
         self._completa = completa
+        self._giorno, self._senza_periodo = giorno, senza_periodo
         self._esito = RispostaLLM(
             risposta=risposta,
             citazioni=[Citazione(articolo=a, passaggio=p) for a, p in citazioni],
             nel_testo=nel_testo,
             decorre_dal=decorre_dal,
             calcolo=calcolo,
+            dedotta=dedotta,
         )
 
     def genera(self, sistema: str, messaggio: str, forma: type) -> Any:
@@ -62,11 +67,13 @@ class LLMFinto:
         self.richieste.append(messaggio)
         if issubclass(forma, SceltaContratto):
             return forma(contratto=self._scelta[0], indizio=self._scelta[1])
-        return (
-            RicercaLLM(domanda_completa=self._completa or messaggio, riscritta=messaggio)
-            if forma is RicercaLLM
-            else self._esito
-        )
+        if not issubclass(forma, RicercaLLM):
+            return self._esito
+        domanda = messaggio.split("<domanda>\n")[1].removesuffix("\n</domanda>")
+        ricerca = {"riscritta": domanda, "giorno": self._giorno, "senza_periodo": self._senza_periodo}
+        if forma is RicercaChatLLM:
+            ricerca["domanda_completa"] = self._completa or domanda
+        return forma(**ricerca)
 
 
 @pytest.fixture

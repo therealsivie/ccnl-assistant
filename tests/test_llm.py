@@ -19,6 +19,7 @@ VALIDA = json.dumps(
         "nel_testo": True,
         "decorre_dal": None,
         "calcolo": None,
+        "dedotta": False,
     }
 )
 

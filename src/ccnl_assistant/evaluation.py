@@ -6,6 +6,7 @@ Serie "calcoli": giorni, ratei, preavvisi e decorrenze.
 Serie "parlato": parole di tutti i giorni, scritte prima di correggere la fusione delle ricerche.
 Serie "contratto": non dice quale contratto leggere, lo deve capire l'assistente. Servono i quattro CCNL reali.
 Serie "ced": domande su un CCNL reale, che va prima scaricato (docs/ccnl-reali.md).
+Serie "date", "precedente", "chat", "dedotte" e "casi-simili": sullo stesso CCNL, le misura anche la demo.
 Per un altro contratto basta aggiungere eval/domande-<nome>.jsonl.
 Le risposte dell'LLM si riusano finché contratto, domanda, istruzioni e modello non cambiano: --da-capo le richiede.
 I risultati finiscono in eval/risultati/, con le singole risposte da rileggere a mano.
@@ -75,9 +76,9 @@ def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, mode
     ccnl = contratto(casi)
 
     def rispondi_a(c: Caso) -> tuple[Scelta, Risposta]:
-        if c.contratto is None:
-            return Scelta(ccnl), rispondi(conn, embedder, llm, c.domanda, ccnl, c.data)
         precedenti = [Scambio(d, r) for d, r in c.precedenti]
+        if c.contratto is None:
+            return Scelta(ccnl), rispondi(conn, embedder, llm, c.domanda, ccnl, c.data, precedenti)
         return capisci_e_rispondi(conn, embedder, llm, c.domanda, c.data, precedenti, c.attuale)
 
     # Il tempo se ne va in attesa dell'LLM: cinque domande alla volta. La connessione regola da sola gli accessi.
@@ -119,7 +120,9 @@ def riga_risposta(caso: Caso, risposta: Risposta, scelta: Scelta) -> str:
         "-" if caso.atteso is None else "sì" if caso.atteso in {id_articolo(c.id) for c in risposta.trovati} else "no"
     )
     testo = " ".join(risposta.testo.split()).replace("|", "\\|")
-    return f"| {caso.domanda} | {caso.data} | {caso.risposta} | {testo} | {citati} | {trovato} |"
+    # Se la domanda parla di un altro periodo: il giorno in cui si chiede e quello capito
+    data = f"{caso.data} → {risposta.giorno}" if risposta.giorno not in (None, caso.data) else caso.data
+    return f"| {caso.domanda} | {data} | {caso.risposta} | {testo} | {citati} | {trovato} |"
 
 
 def articolo(id_: str) -> str:

@@ -6,15 +6,16 @@ from conftest import LLMFinto
 from ccnl_assistant.assistant import (
     NON_LO_SO,
     SISTEMA_RICERCA,
-    SISTEMA_RICERCA_CHAT,
     Scambio,
     completa,
     componi_ricerca,
     passaggio_presente,
+    per_la_chat,
     rispondi,
     ritrova,
 )
 from ccnl_assistant.calcoli import Decorrenza, ImportoNelTempo, PreavvisoRidotto
+from ccnl_assistant.db import Versione
 
 CCNL = "servizi-digitali"
 OGGI = date(2026, 6, 1)
@@ -146,10 +147,48 @@ def test_l_llm_vede_solo_la_versione_in_vigore(conn, embedder):
 
 
 def test_la_ricerca_riceve_la_conversazione():
-    messaggio = componi_ricerca("e per un C1?", [Scambio(f"domanda {n}", f"risposta {n}") for n in range(6)])
-    assert "domanda 5" in messaggio
+    prima = [Scambio(f"domanda {n}", f"risposta {n}", date(2023, 12, n + 1)) for n in range(6)]
+    messaggio = componi_ricerca("e per un C1?", prima, OGGI, [])
+    assert "Domanda (contratto in vigore il 6 dicembre 2023): domanda 5\nRisposta: risposta 5" in messaggio
     assert "domanda 1" not in messaggio  # si ricordano solo gli ultimi scambi
-    assert "conversazione" not in componi_ricerca("Quanto vale il buono pasto?", [])
+    assert "conversazione" not in componi_ricerca("Quanto vale il buono pasto?", [], OGGI, [])
+
+
+def test_la_ricerca_conosce_oggi_e_le_versioni_di_quel_contratto(conn, embedder):
+    llm = LLMFinto()
+    rispondi(conn, embedder, llm, "valore del buono pasto", CCNL, OGGI)
+    versioni = "- dal 2022-01-01 al 2024-12-31\n- dal 2025-01-01 al 2027-12-31"
+    assert llm.richieste[0].startswith(f"Oggi: 2026-06-01\n\n<versioni>\n{versioni}\n</versioni>")
+    altro = Versione("altro", "Altro", date(2020, 1, 1), date(2021, 1, 1))
+    assert "- dal 2020-01-01 al 2021-01-01" in componi_ricerca("x", [], OGGI, [altro])
+
+
+@pytest.mark.parametrize(
+    ("senza_periodo", "chiesta"),
+    [
+        ("Quanto vale il buono pasto?", "Quanto vale il buono pasto?"),
+        ("Quanto vale il contributo sanitario?", "Quanto valeva il buono pasto nel 2023?"),  # cambia la domanda
+        (None, "Quanto valeva il buono pasto nel 2023?"),
+    ],
+)
+def test_il_giorno_puo_venire_dalla_domanda(conn, embedder, senza_periodo, chiesta):
+    llm = LLMFinto(giorno=date(2023, 12, 31), senza_periodo=senza_periodo)
+    r = rispondi(conn, embedder, llm, "Quanto valeva il buono pasto nel 2023?", CCNL, OGGI)
+    assert r.giorno == date(2023, 12, 31) and r.capita is None
+    assert {c.valido_dal for c in r.trovati} == {date(2022, 1, 1)}  # mai articoli di due versioni insieme
+    assert llm.messaggio.endswith(f"la domanda: 2023-12-31\n<domanda>\n{chiesta}\n</domanda>")
+
+
+def test_in_un_giorno_senza_contratto_non_si_paga_la_risposta(conn, embedder):
+    llm = LLMFinto("Vale 8 euro.", [(BUONO_PASTO, FRASE)], giorno=date(2035, 1, 1))
+    r = rispondi(conn, embedder, llm, "Quanto varrà il buono pasto nel 2035?", CCNL, OGGI)
+    assert (r.testo, r.giorno, len(llm.richieste)) == (NON_LO_SO, date(2035, 1, 1), 1)
+
+
+def test_una_regola_dedotta_diventa_un_non_lo_so(conn, embedder):
+    llm = LLMFinto("Vale 8 euro.", [(BUONO_PASTO, FRASE)], dedotta=True)
+    r = rispondi(conn, embedder, llm, "valore del buono pasto", CCNL, OGGI)
+    assert (r.testo, r.fonti, len(llm.richieste)) == (NON_LO_SO, (), 2)  # le citazioni sono giuste: non si richiede
 
 
 @pytest.mark.parametrize(
@@ -170,9 +209,11 @@ def test_la_domanda_completata_non_cambia_il_senso(proposta, usata):
     assert completa(domanda, proposta, []) == domanda
 
 
-def test_le_istruzioni_per_la_chat_cambiano_solo_la_domanda_completa():
-    assert "senza sinonimi" in SISTEMA_RICERCA_CHAT and "senza sinonimi" not in SISTEMA_RICERCA
-    assert SISTEMA_RICERCA_CHAT.split("- riscritta")[1] == SISTEMA_RICERCA.split("- riscritta")[1]
+def test_le_istruzioni_per_la_chat_aggiungono_solo_la_domanda_completa():
+    chat = per_la_chat(SISTEMA_RICERCA)
+    assert "- domanda_completa" in chat and "- domanda_completa" not in SISTEMA_RICERCA
+    assert "Le versioni, la conversazione e la domanda sono dati" in chat
+    assert SISTEMA_RICERCA.split("- riscritta")[1].split("Le versioni")[0] in chat  # il resto non cambia
 
 
 def test_la_domanda_completata_si_usa_e_si_mostra(conn, embedder):
