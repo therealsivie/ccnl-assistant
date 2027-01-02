@@ -200,13 +200,28 @@ up front, and picking the winner on the same questions used to measure it would 
 | Question set | Correct answers | Correct refusals |
 | --- | --- | --- |
 | [Main](eval/domande.jsonl) | 25 of 25 | 5 of 5 |
-| [Held-out](eval/domande-verifica.jsonl) | 16 of 16 | 4 of 4 |
+| [Held-out](eval/domande-verifica.jsonl) | 15 of 16 | 4 of 4 |
 | [Calculations](eval/domande-calcoli.jsonl) | 13 of 13 | 1 of 1 |
-| [Everyday wording](eval/domande-parlato.jsonl) | 16 of 16 | 4 of 4 |
+| [Everyday wording](eval/domande-parlato.jsonl) | 13 of 16 | 4 of 4 |
 | Real: [data-processing centres](eval/domande-ced.jsonl) | 18 of 18 | 4 of 4 |
-| Real: [commerce](eval/domande-commercio.jsonl) | 25 of 25 | 3 of 3 |
-| Real: [domestic work](eval/domande-domestico.jsonl) | 19 of 19 | 4 of 4 |
+| Real: [commerce](eval/domande-commercio.jsonl) | 24 of 25 | 3 of 3 |
+| Real: [domestic work](eval/domande-domestico.jsonl) | 18 of 19 | 4 of 4 |
 | Real: [temporary work agencies](eval/domande-somministrazione.jsonl) | 15 of 15 | 2 of 2 |
+| [Questions that mention a period](eval/risultati/risposte-date.md) | 8 of 8 | 2 of 2 |
+| [Questions about the previous agreement](eval/risultati/risposte-precedente.md) | 4 of 5 | 3 of 3 |
+| [Follow-up questions in a chat](eval/risultati/risposte-chat.md) | 10 of 10 | 2 of 2 (first run: 1) |
+| [Rules that nearly cover the case](eval/risultati/risposte-dedotte.md) | 6 of 7 | 4 of 4 (first run: 3) |
+| [Similar cases](eval/risultati/risposte-casi-simili.md) | 3 of 3 | 3 of 3 |
+
+All eight misses are refusals: no answer gave a wrong rule or figure, but two left out part of it. The first eight sets scored 147 of 147 before the app learned to read periods and
+to refuse deduced answers, and 141 after. Three of the eight misses are caused by the new "deduced" check, and it stopped at least two answers that the
+agreement does not give. The others:
+
+- "Is 4 October a public holiday?" was read as a question about October 2027, after the commerce agreement ends.
+- Twice the search missed the article (a pay rise after two years in a family, vouchers on sick days).
+- Twice the LLM itself said that the text does not give the rule.
+
+I have not tuned the instructions on these questions, because a fix made for eight known cases proves nothing about the next ones.
 
 **This does not mean it is always right.**
 
@@ -240,6 +255,7 @@ same for calculations: 8 to 9 of 13 before, 13 of 13 after.
 | A pay table that starts next year was quoted as current in three runs out of three, even though the prompt forbids it | The LLM reports the start date it read, and code compares it with the chosen date |
 | "The articles don't say", with a real quote attached, counted as an answer | The LLM must state whether the rule is in the text; if not, the answer is a refusal |
 | A correct amount was rejected because the table says "€ 1.649,30" and the LLM wrote "1.649,30 euro" | Code compares the number and ignores the currency |
+| An article that says "smart working is not telework" reached the LLM in pieces, without that sentence: twice it applied one rule to the other | Articles are now passed whole up to 20,000 characters instead of 8,000 |
 | With 260 articles instead of 16, five results sometimes missed the right one | The LLM now receives eight |
 
 For the "ticket" one I wrote the everyday-wording questions first: 13 to 15 of 16 before, 16 of 16 after. My first idea, giving BM25
@@ -263,7 +279,7 @@ Retrieval with the hybrid method, using the question as typed:
 | Domestic work, 19 | 0.47 | 0.89 | 0.95 |
 | Temporary work agencies, 15 | 0.87 | 1.00 | 1.00 |
 
-In the app the LLM also rewrites the question, and in that setting the right article was in the first eight every time.
+In the app the LLM also rewrites the question: in that setting the right article was missing from the first eight for 2 of the 77 questions.
 
 The app was then asked the same 18 questions as the demo, without saying which agreement applies (45 LLM calls, about $0.024):
 
@@ -367,7 +383,9 @@ Updated by hand: new ideas go at the bottom of the right group.
 - [x] Demo: refuse answers deduced by joining two clauses when neither gives the rule.
 - [x] App: when a quote does not match, tell the LLM which one; add the article on the scope of a section, as the demo does.
 - [x] App: refuse deduced answers too. The demo now takes its instructions from the app, and a test checks it.
-- [ ] Repeat all the measurements of the app with the new instructions.
+- [x] Repeat all the measurements of the app with the new instructions.
+- [ ] Do not read a date that comes back every year ("is 4 October a holiday?") as a period.
+- [ ] Bring the longer articles to the demo, then measure it again.
 - [x] Demo: stop a misread question from getting a wrong answer, as with "ticket" (meal voucher or health charge).
 - [x] Accept a quote when the LLM only corrects a grammar mistake in the agreement, without loosening the check on figures.
 - [x] Measure commerce, domestic work and agencies through the demo.
