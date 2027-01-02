@@ -21,6 +21,7 @@ from ccnl_assistant.calcoli import (
 )
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.db import Versione, versioni
+from ccnl_assistant.elenchi import con_righe_saltate
 from ccnl_assistant.embeddings import Embedder
 from ccnl_assistant.llm import LLM, RicercaChatLLM, RicercaLLM, RispostaLLM
 from ccnl_assistant.retrieval import cerca
@@ -174,9 +175,12 @@ def ritrova(passaggio: str, testo: str) -> str | None:
 
     Copiando, l'LLM a volte corregge un errore di grammatica del contratto. Si accetta una sola parola diversa nella
     vocale finale, in una frase di almeno 12 parole, e si mostra il testo vero, non quello copiato.
+    Di un elenco a volte copia il titolo e la riga che serve: si accetta se tra i due non c'è un altro titolo.
     """
     if passaggio_presente(passaggio, testo):
         return passaggio
+    if con_tagli := con_righe_saltate(passaggio, testo):
+        return con_tagli
     copiate = re.findall(r"\w+", passaggio.lower())
     vere = [(m.group().lower(), m.start(), m.end()) for m in re.finditer(r"\w+", testo)]
     if len(copiate) < 12:
