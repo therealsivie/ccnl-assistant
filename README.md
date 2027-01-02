@@ -303,7 +303,9 @@ on refusals.
   tables in half and blur the citation.
 - **The agreement and date filters run before the search.** Articles from other agreements or versions are never candidates, so
   the LLM cannot mix them up.
-- **The user picks the date.** Letting the LLM infer it from the question is handier but harder to verify.
+- **The user picks the date, the question can change it.** If it mentions another period ("in 2023", "under the old agreement") the LLM
+  works out the day, code filters the articles on it, and the page shows which day was used.
+- **Deduced answers are refused.** Every quote can be true while no clause gives the rule: joining them is an interpretation.
 - **Quotes are checked in code, not just requested in the prompt.** The article must be one the LLM was given, and the quoted
   clause must really be in it. One false quote is enough to reject the answer: the LLM is told which clause did not match and
   tries again, three times at most.
@@ -325,7 +327,6 @@ on refusals.
 - The questions and expected answers were written by the author of the system, not by independent users.
 - The check proves that the clause exists, not that it is the right one or that no exception applies.
 - Only four kinds of calculation run in code. For anything else the LLM still does the maths.
-- A question that mentions a year is still answered for the selected date.
 - Four real agreements have been evaluated, with 15 to 25 answerable questions each. A new one can be loaded, but needs its own questions to be trusted.
 - Pay tables have to be added by hand when they come out: the ones for domestic work expire on 31 December 2026.
 - PDF conversion has been tried on a handful of agreements, and the points it flags need a human look.
@@ -357,7 +358,7 @@ Updated by hand: new ideas go at the bottom of the right group.
       right agreement, search or calculation.
 - [x] Remember previous messages in the demo. The app already does.
 - [x] App: show the completed question and check that its meaning has not changed, as the demo does.
-- [ ] App: read the date from the question, as the demo does.
+- [x] App: read the date from the question, as the demo does.
 
 **Quality**
 
@@ -365,7 +366,8 @@ Updated by hand: new ideas go at the bottom of the right group.
 - [x] Demo: answer questions about "the previous agreement".
 - [x] Demo: refuse answers deduced by joining two clauses when neither gives the rule.
 - [x] App: when a quote does not match, tell the LLM which one; add the article on the scope of a section, as the demo does.
-- [ ] App: refuse deduced answers too, then let the demo take all its instructions from the app.
+- [x] App: refuse deduced answers too. The demo now takes its instructions from the app, and a test checks it.
+- [ ] Repeat all the measurements of the app with the new instructions.
 - [x] Demo: stop a misread question from getting a wrong answer, as with "ticket" (meal voucher or health charge).
 - [x] Accept a quote when the LLM only corrects a grammar mistake in the agreement, without loosening the check on figures.
 - [x] Measure commerce, domestic work and agencies through the demo.

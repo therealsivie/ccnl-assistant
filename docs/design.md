@@ -15,11 +15,14 @@ deve essere spiegabile e misurata.
    il nome del contratto si toglie dalla domanda, perché non distingue un suo articolo da un altro;
    le classifiche si fondono con la Reciprocal Rank Fusion. Agli articoli trovati si aggiunge quello che dice a chi si
    applica il loro titolo, perché un'esclusione può stare scritta solo lì.
+   Se la domanda parla di un altro periodo ("nel 2023", "col vecchio contratto") l'LLM indica il giorno, e il codice
+   filtra gli articoli su quello. La pagina lo mostra.
    In una chat l'LLM completa prima la domanda ("e per un C1?"): il codice la scarta se contiene parole o numeri che
    nessuno ha scritto, e la pagina la mostra.
 3. **Risposta:** l'LLM riceve solo gli articoli trovati, per intero anche se la ricerca ne ha trovato una parte, e indica quali ha usato.
 4. **Controllo:** l'LLM riporta le frasi su cui si basa. Se una frase non è davvero in un articolo trovato, il codice
    scarta la risposta e la richiede, dicendo quale frase non coincide. Dopo tre tentativi dice "non lo so".
+   Dice "non lo so" anche se la risposta nasce unendo più regole, perché nessuna frase la dice.
 5. **Calcolo:** giorni, ratei, preavvisi ridotti e importi alla data li calcola il codice, con i numeri letti dall'LLM.
 
 ## Scelte
@@ -35,7 +38,7 @@ deve essere spiegabile e misurata.
 | Embedding | `multilingual-e5-small` in locale | MiniLM multilingue: tronca a 128 token. API: richiede una chiave |
 | LLM | Anthropic o API compatibile con OpenAI, da `.env` | Un solo provider nel codice |
 | Contratto | Scelto dall'utente, filtrato prima della ricerca | Dedotto dalla domanda: due contratti usano le stesse parole |
-| Versione | Data scelta dall'utente, oggi come default | Data dedotta dall'LLM: meno verificabile |
+| Versione | Data scelta dall'utente, oggi come default; se la domanda ne indica un'altra vale quella, e si mostra | Ignorare il periodo scritto nella domanda: risponde con la regola di un altro momento |
 | Date | `valido_al` è l'ultimo giorno valido, compreso | Primo giorno non valido: diverso da come lo scrive il contratto |
 
 ## Valutazione
