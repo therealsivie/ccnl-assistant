@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -7,6 +8,7 @@ from ccnl_assistant.db import chunk_in_vigore
 from ccnl_assistant.retrieval import (
     BM25,
     MAX_ARTICOLO,
+    campi_di_applicazione,
     cerca,
     reciprocal_rank_fusion,
     ricomponi,
@@ -135,3 +137,14 @@ def test_ricomponi_restituisce_l_articolo_intero_una_volta_sola():
 def test_ricomponi_lascia_divisi_gli_articoli_lunghissimi():
     tutti = [parte("1", 1, "x" * MAX_ARTICOLO), parte("1", 2, "y")]
     assert ricomponi([tutti[1]], tutti) == [tutti[1]]
+
+
+def test_con_un_articolo_arriva_il_campo_di_applicazione_del_suo_titolo():
+    indennita = replace(parte("10", 0, "spetta"), titolo="INDENNITÀ")
+    campo = replace(indennita, articolo="9", rubrica="Campo di applicazione")
+    due_parti = [replace(campo, testo="esclusi", parte=1), replace(campo, testo="i part-time", parte=2)]
+    altrove = replace(campo, articolo="20", titolo="APPRENDISTATO")
+    del_contratto = replace(campo, articolo="1")
+    aggiunti = campi_di_applicazione([indennita], [del_contratto, *due_parti, indennita, altrove])
+    assert [(c.articolo, c.testo) for c in aggiunti] == [("9", "esclusi\n\ni part-time")]
+    assert campi_di_applicazione([campo], [*due_parti, indennita]) == []  # c'è già

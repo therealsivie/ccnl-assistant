@@ -122,6 +122,24 @@ def ricomponi(trovati: Iterable[Chunk], tutti: Iterable[Chunk]) -> list[Chunk]:
     return list(risultato.values())
 
 
+def campi_di_applicazione(trovati: Sequence[Chunk], tutti: Iterable[Chunk]) -> list[Chunk]:
+    """Gli articoli che dicono a chi si applica il titolo di quelli trovati, se non ci sono già.
+
+    Chi è escluso da un'indennità può stare scritto una volta sola, all'inizio del titolo: la ricerca non lo trova.
+    L'articolo 1 no: riguarda il contratto intero, e su un singolo articolo non dice niente di più.
+    """
+    titoli = {c.titolo for c in trovati}
+    gia = {"1"} | {c.articolo for c in trovati}
+    campi = [
+        c
+        for c in tutti
+        if c.titolo in titoli
+        and c.articolo not in gia
+        and re.search(r"(campo|sfera) di applicazione", c.rubrica, re.IGNORECASE)
+    ]
+    return ricomponi(campi, campi)
+
+
 def cerca(
     conn: psycopg.Connection,
     embedder: Embedder,
@@ -132,7 +150,7 @@ def cerca(
     metodo: Metodo = "ibrido",
     candidati: int = 20,
 ) -> list[Chunk]:
-    """I k articoli più pertinenti tra quelli del contratto validi nel giorno indicato.
+    """I k articoli più pertinenti tra quelli del contratto validi quel giorno, più il loro campo di applicazione.
 
     `domande` contiene formulazioni diverse della stessa domanda. BM25 ne unisce le parole e dà una classifica sola:
     una formulazione senza parole del contratto trova articoli a caso, e con un voto suo peserebbe quanto le altre.
@@ -153,4 +171,5 @@ def cerca(
     if metodo != "bm25":
         classifiche += [id_piu_simili(conn, embedder.domanda(d), ccnl, giorno, candidati) for d in domande]
     trovati = (in_vigore[id_] for id_ in reciprocal_rank_fusion(classifiche))
-    return ricomponi(trovati, in_vigore.values())[:k]
+    primi = ricomponi(trovati, in_vigore.values())[:k]
+    return primi + campi_di_applicazione(primi, in_vigore.values())
