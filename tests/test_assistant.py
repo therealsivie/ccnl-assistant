@@ -9,6 +9,7 @@ from ccnl_assistant.assistant import (
     Scambio,
     completa,
     componi_ricerca,
+    nel_periodo,
     passaggio_presente,
     per_la_chat,
     rispondi,
@@ -16,6 +17,7 @@ from ccnl_assistant.assistant import (
 )
 from ccnl_assistant.calcoli import Decorrenza, ImportoNelTempo, PreavvisoRidotto
 from ccnl_assistant.db import Versione
+from ccnl_assistant.llm import RicercaLLM
 
 CCNL = "servizi-digitali"
 OGGI = date(2026, 6, 1)
@@ -177,6 +179,25 @@ def test_il_giorno_puo_venire_dalla_domanda(conn, embedder, senza_periodo, chies
     assert r.giorno == date(2023, 12, 31) and r.capita is None
     assert {c.valido_dal for c in r.trovati} == {date(2022, 1, 1)}  # mai articoli di due versioni insieme
     assert llm.messaggio.endswith(f"la domanda: 2023-12-31\n<domanda>\n{chiesta}\n</domanda>")
+
+
+@pytest.mark.parametrize(
+    ("domanda", "letto", "usato", "senza_periodo"),
+    [
+        ("Il 4 ottobre è festivo?", "2027-10-04", "2026-10-04", False),  # quel giorno il contratto è scaduto
+        ("Il 4 ottobre è festivo?", "2026-10-04", "2026-10-04", False),
+        ("Il 1° marzo è festivo?", "2028-03-01", "2027-03-01", False),
+        ("Il primo marzo è festivo?", "2028-03-01", "2027-03-01", False),
+        ("Il 29 febbraio è festivo?", "2028-02-29", "2028-02-29", False),
+        ("Il 4 ottobre 2027 è festivo?", "2027-10-04", "2027-10-04", True),  # l'anno è scritto: vale quello
+        ("Due contratti fa era festivo?", "2019-12-31", "2019-12-31", True),
+    ],
+)
+def test_un_giorno_senza_anno_non_e_un_periodo(domanda, letto, usato, senza_periodo):
+    periodi = [Versione("c", "C", date(2023, 4, 1), date(2027, 3, 31))]
+    ricerca = RicercaLLM(riscritta="", giorno=date.fromisoformat(letto), senza_periodo="È festivo?")
+    chiesta = "È festivo?" if senza_periodo else domanda
+    assert nel_periodo(domanda, ricerca, date(2026, 12, 28), periodi) == (date.fromisoformat(usato), chiesta)
 
 
 def test_in_un_giorno_senza_contratto_non_si_paga_la_risposta(conn, embedder):

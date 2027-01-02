@@ -8,6 +8,7 @@ from datetime import date
 import psycopg
 
 from ccnl_assistant.calcoli import (
+    MESI,
     ImportoNelTempo,
     casi_previsti,
     compare,
@@ -263,23 +264,41 @@ def rispondi(
         intera = completa(domanda, ricerca.domanda_completa, precedenti)
     else:
         ricerca = llm.genera(SISTEMA_RICERCA, messaggio, RicercaLLM)
-    giorno, chiesta = nel_periodo(intera, ricerca, giorno)
+    giorno, chiesta = nel_periodo(intera, ricerca, giorno, periodi)
     trovati = tuple(cerca(conn, embedder, [chiesta, ricerca.riscritta], ccnl, giorno, k))
     risposta = leggi(llm, chiesta, giorno, trovati)
     return replace(risposta, giorno=giorno, capita=intera if intera != domanda else None)
 
 
-def nel_periodo(domanda: str, ricerca: RicercaLLM, oggi: date) -> tuple[date, str]:
+def senza_anno(domanda: str, giorno: date) -> bool:
+    """Vero se la domanda nomina quel giorno senza dire l'anno: "il 4 ottobre", non "il 4 ottobre 2023"."""
+    numero = "(?:1|primo)" if giorno.day == 1 else str(giorno.day)
+    return bool(re.search(rf"\b{numero}[°º]? {MESI[giorno.month - 1]}\b(?! (?:del )?[0-9]{{4}})", domanda.lower()))
+
+
+def nel_periodo(domanda: str, ricerca: RicercaLLM, oggi: date, periodi: Sequence[Versione]) -> tuple[date, str]:
     """Il giorno a cui si riferisce la domanda, e la domanda da fare su quel giorno.
 
     Trovato il giorno, il periodo si toglie: chi risponde vede solo gli articoli di allora, e leggendo "il contratto
     precedente" ne cercherebbe uno ancora più vecchio. Se l'LLM cambia altro, meglio la domanda com'era: al massimo
     diventa un "non lo so", non una risposta a un'altra domanda.
+
+    Un giorno senza anno può essere proprio ciò che si chiede ("Il 4 ottobre è festivo?"): la domanda resta intera, e
+    se quel giorno non c'è un contratto vale lo stesso dell'anno più vicino in cui c'era.
     """
-    if ricerca.giorno is None or ricerca.giorno == oggi:
+    giorno = ricerca.giorno
+    if giorno is None or giorno == oggi:
         return oggi, domanda
+    if senza_anno(domanda, giorno):
+        anni = [giorno.year, oggi.year, oggi.year - 1, oggi.year + 1] if (giorno.month, giorno.day) != (2, 29) else []
+        in_vigore = [
+            g for g in (giorno.replace(year=a) for a in anni) if any(v.valido_dal <= g <= v.valido_al for v in periodi)
+        ]
+        if giorno not in in_vigore and in_vigore:
+            giorno = min(in_vigore, key=lambda g: abs(g - oggi))
+        return giorno, domanda
     senza = (ricerca.senza_periodo or "").strip()
-    return ricerca.giorno, senza if senza and stesse_parole(senza, domanda) else domanda
+    return giorno, senza if senza and stesse_parole(senza, domanda) else domanda
 
 
 def leggi(llm: LLM, domanda: str, giorno: date, trovati: tuple[Chunk, ...]) -> Risposta:
