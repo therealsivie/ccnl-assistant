@@ -13,10 +13,13 @@ deve essere spiegabile e misurata.
 2. **Ricerca:** l'LLM riscrive la domanda con i termini dei contratti. BM25 (con le parole di entrambe le
    formulazioni unite) e vettori (una ricerca per formulazione) cercano solo tra gli articoli del contratto scelto, validi alla data scelta;
    il nome del contratto si toglie dalla domanda, perché non distingue un suo articolo da un altro;
-   le classifiche si fondono con la Reciprocal Rank Fusion.
+   le classifiche si fondono con la Reciprocal Rank Fusion. Agli articoli trovati si aggiunge quello che dice a chi si
+   applica il loro titolo, perché un'esclusione può stare scritta solo lì.
+   In una chat l'LLM completa prima la domanda ("e per un C1?"): il codice la scarta se contiene parole o numeri che
+   nessuno ha scritto, e la pagina la mostra.
 3. **Risposta:** l'LLM riceve solo gli articoli trovati, per intero anche se la ricerca ne ha trovato una parte, e indica quali ha usato.
 4. **Controllo:** l'LLM riporta le frasi su cui si basa. Se una frase non è davvero in un articolo trovato, il codice
-   scarta la risposta.
+   scarta la risposta e la richiede, dicendo quale frase non coincide. Dopo tre tentativi dice "non lo so".
 5. **Calcolo:** giorni, ratei, preavvisi ridotti e importi alla data li calcola il codice, con i numeri letti dall'LLM.
 
 ## Scelte

@@ -305,10 +305,14 @@ on refusals.
   the LLM cannot mix them up.
 - **The user picks the date.** Letting the LLM infer it from the question is handier but harder to verify.
 - **Quotes are checked in code, not just requested in the prompt.** The article must be one the LLM was given, and the quoted
-  clause must really be in it. One false quote is enough to reject the answer.
+  clause must really be in it. One false quote is enough to reject the answer: the LLM is told which clause did not match and
+  tries again, three times at most.
+- **The scope of a rule travels with it.** Who is left out of an allowance can be written once, at the start of its section, where the
+  search does not look. Code adds that article to the ones found.
 - **The LLM reads, code computes.** The LLM extracts dates, thresholds and amounts; every number it takes from the agreement must
   appear in the cited article, and tested functions produce the result.
 - **The server stores no chats.** The page sends the last exchanges, used only to complete questions like "and for level A2?".
+  Code rejects a completed question with words or numbers that nobody wrote, and the page shows the one it used.
 - **Local embeddings** (`multilingual-e5-small`): no key and no GPU. The lighter multilingual MiniLM truncates at 128 tokens,
   and the longest sample article has 183.
 - **No approximate vector index.** With about a thousand rows exact search is fast, and an approximate index combined with a date filter
@@ -352,12 +356,16 @@ Updated by hand: new ideas go at the bottom of the right group.
 - [ ] Go beyond matching words, in the demo too: agents that work out what is being asked, split it if needed and route each part to the
       right agreement, search or calculation.
 - [x] Remember previous messages in the demo. The app already does.
+- [x] App: show the completed question and check that its meaning has not changed, as the demo does.
+- [ ] App: read the date from the question, as the demo does.
 
 **Quality**
 
 - [x] Measure the dates that the demo reads from the questions, and repeat the data-processing questions.
 - [x] Demo: answer questions about "the previous agreement".
 - [x] Demo: refuse answers deduced by joining two clauses when neither gives the rule.
+- [x] App: when a quote does not match, tell the LLM which one; add the article on the scope of a section, as the demo does.
+- [ ] App: refuse deduced answers too, then let the demo take all its instructions from the app.
 - [x] Demo: stop a misread question from getting a wrong answer, as with "ticket" (meal voucher or health charge).
 - [x] Accept a quote when the LLM only corrects a grammar mistake in the agreement, without loosening the check on figures.
 - [x] Measure commerce, domestic work and agencies through the demo.
