@@ -157,7 +157,7 @@ instead of resignation, because the number was in it: I found it by reading. One
 they are ten", a wording the expected values did not include; I added it.
 
 **Still open.** The old pay table expired five months before the agreement did, so the LLM flags its own correct answer as deduced and the demo
-says "I don't know". A quote that skips lines of a list without marking the cut is also rejected: it did not happen in the last run, but it can.
+says "I don't know".
 
 **Complete answers: 9 of 10.** For ten questions I also check that the answer does not leave out part of the rule. The incomplete one is about
 paid leave in a shop: it mentions the hours that replace abolished public holidays, but not that they are 32.
@@ -272,6 +272,7 @@ same for calculations: 8 to 9 of 13 before, 13 of 13 after.
 | An article that says "smart working is not telework" reached the LLM in pieces, without that sentence: twice it applied one rule to the other | Articles are now passed whole up to 20,000 characters instead of 8,000 |
 | A pay table with four dates: the LLM opened with an amount not yet in force, and the metric **scored it as correct** | If an answer names a later start date without using the calculation, code asks again |
 | An amount with one start date was replaced by the calculated one, and the allowance mentioned next to it was lost | With a single date code checks the figure and the date, and keeps the LLM's sentence |
+| A right quote was rejected because it copied the title of a list and the line needed, skipping those between | [Code accepts it](src/ccnl_assistant/elenchi.py) and shows the cut, unless a skipped line is another title or has the same label: "Group C" is 20 days under one title and 30 under the next |
 | "Is 4 October a holiday?" was read as October 2027, when the agreement has ended | A day without a year means the closest one covered by the agreement |
 | With 260 articles instead of 16, five results sometimes missed the right one | The LLM now receives eight |
 
@@ -408,7 +409,7 @@ Updated by hand: new ideas go at the bottom of the right group.
 - [x] Measure commerce, domestic work and agencies through the demo.
 - [x] Detect incomplete answers, such as paid leave without the hours that replace abolished holidays. Only measured, on ten questions.
 - [x] Metric: flag an answer that contains the right amount but opens with another one.
-- [ ] Accept a quote that skips lines of a list, without letting it join a heading to the wrong line.
+- [x] Accept a quote that skips lines of a list, without letting it join a heading to the wrong line.
 - [ ] Get questions written by someone else, to have an independent check.
 
 **Agreements**
