@@ -14,7 +14,7 @@ from typing import Any
 import httpx2
 
 from ccnl_assistant.config import Impostazioni
-from ccnl_assistant.evaluation import DOMANDE, RISULTATI, articolo, contratto
+from ccnl_assistant.evaluation import DOMANDE, RISULTATI, articolo, contratto, elenco_da_rileggere
 from ccnl_assistant.metrics import Caso, Esito, id_articolo, leggi_casi, riepilogo
 from demo import CARTELLA_REALI
 
@@ -59,6 +59,7 @@ def main(serie: str, *indirizzi: str) -> None:
         misure = {"contratto giusto": (giusti, len(da_capire))} | misure
     righe = [f"# Risposte della demo ({date.today()})", "", "| Misura | Risultato |", "| --- | --- |"]
     righe += [f"| {nome} | {quanti} su {totale} |" for nome, (quanti, totale) in misure.items()]
+    righe += elenco_da_rileggere(esiti)
     righe += ["", "| Domanda | Chiesta il | Giorno capito | Attesa | Ottenuta | Citati |"]
     righe.append("| --- | --- | --- | --- | --- | --- |")
     for e in esiti:

@@ -100,10 +100,17 @@ def valuta_risposte(conn: psycopg.Connection, embedder: Embedder, llm: LLM, mode
         "| --- | --- |",
     ]
     righe += [f"| {nome} | {quanti} su {totale} |" for nome, (quanti, totale) in misure.items()]
+    righe += elenco_da_rileggere(esiti)
     righe += ["", "## Tutte le risposte", "", "| Domanda | Data | Attesa | Ottenuta | Citati | Atteso trovato |"]
     righe.append("| --- | --- | --- | --- | --- | --- |")
     righe += [riga_risposta(c, r, s) for c, r, s in zip(casi, risposte, scelte, strict=True)]
     return "\n".join(righe) + "\n"
+
+
+def elenco_da_rileggere(esiti: Sequence[Esito]) -> list[str]:
+    """Le risposte contate come corrette che però aprono con un altro importo: decide chi legge."""
+    domande = [f"- {e.caso.domanda} ({e.caso.data})" for e in esiti if e.da_rileggere]
+    return ["", "## Da rileggere: aprono con un altro importo", "", *domande] if domande else []
 
 
 def contratto(casi: Sequence[Caso]) -> str:
