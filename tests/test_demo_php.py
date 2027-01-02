@@ -33,7 +33,7 @@ from ccnl_assistant.llm import RispostaLLM
 from ccnl_assistant.load import leggi_cartella
 from ccnl_assistant.metrics import leggi_casi
 from ccnl_assistant.retrieval import BM25, ricomponi
-from demo import articoli_interi, istruzioni, prepara_testo
+from demo import MAX_ARTICOLO, articoli_interi, istruzioni, prepara_testo
 
 RADICE = Path(__file__).parents[1]
 PHP = shutil.which("php")
@@ -152,7 +152,7 @@ def confronta_ricerca(chunk: list[Chunk], domande: list[str], cartella: Path) ->
     attesi = []
     for domanda in domande:
         punti = sorted((-p, c.id, c) for c, p in zip(chunk, bm25.punteggi(domanda), strict=True) if p > 0)
-        trovati = ricomponi([c for _, _, c in punti[:60]], chunk)[:12]
+        trovati = ricomponi([c for _, _, c in punti[:60]], chunk, MAX_ARTICOLO)[:12]
         attesi.append([[c.id, c.testo_da_indicizzare()] for c in trovati])
     assert json.loads(uscita.stdout) == attesi
 

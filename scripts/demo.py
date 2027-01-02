@@ -47,6 +47,9 @@ USCITA_REALI = Path("demo/dati-reali.js")
 TESTI_REALI = Path("demo/llm/contratti")
 PROTEZIONE = "<?php exit; ?>\n"  # aperto dal browser, il file non mostra niente: il testo intero non si scarica
 
+# Lo stesso numero di demo/llm/ricerca.php. L'app arriva a 20000: la demo la seguirà quando sarà rimisurata.
+MAX_ARTICOLO = 8000
+
 # Le istruzioni sono quelle dell'app. Qui mancano i vettori: in più l'LLM riceve l'indice e sceglie gli articoli dal
 # titolo, per riconoscere quelli che usano altre parole.
 SISTEMA_RICERCA = (
@@ -119,7 +122,7 @@ class SoloMemoria:
 def articoli_interi(chunk: Sequence[Chunk]) -> list[Chunk]:
     """Gli articoli lunghi sono divisi in parti: qui tornano interi, una versione del contratto alla volta."""
     versioni = [[c for c in chunk if c.valido_dal == dal] for dal in sorted({c.valido_dal for c in chunk})]
-    return [a for versione in versioni for a in ricomponi(versione, versione)]
+    return [a for versione in versioni for a in ricomponi(versione, versione, MAX_ARTICOLO)]
 
 
 def periodi_di(chunk: Sequence[Chunk]) -> list[tuple[date, date]]:

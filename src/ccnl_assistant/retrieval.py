@@ -14,8 +14,10 @@ from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.db import chunk_in_vigore, id_piu_simili
 from ccnl_assistant.embeddings import Embedder
 
-# Oltre questa lunghezza un articolo non viene ricomposto: all'LLM arrivano solo le parti trovate.
-MAX_ARTICOLO = 8000
+# Oltre questa lunghezza un articolo non viene ricomposto: all'LLM arrivano solo le parti trovate. Restano divise solo
+# le classificazioni del personale e i programmi di formazione. Con 8000 si perdeva la frase che distingue smart
+# working e telelavoro, e la regola dell'uno finiva applicata all'altro.
+MAX_ARTICOLO = 20000
 
 Metodo = Literal["bm25", "vettori", "ibrido"]
 
@@ -104,7 +106,7 @@ def reciprocal_rank_fusion(classifiche: Sequence[Sequence[str]], k: int = 60) ->
     return sorted(punteggi, key=lambda id_: (-punteggi[id_], id_))
 
 
-def ricomponi(trovati: Iterable[Chunk], tutti: Iterable[Chunk]) -> list[Chunk]:
+def ricomponi(trovati: Iterable[Chunk], tutti: Iterable[Chunk], limite: int = MAX_ARTICOLO) -> list[Chunk]:
     """Sostituisce ogni parte trovata con il suo articolo intero, una volta sola.
 
     Si cerca sulle parti, più precise, ma si risponde sull'articolo: l'eccezione a una regola sta spesso
@@ -116,7 +118,7 @@ def ricomponi(trovati: Iterable[Chunk], tutti: Iterable[Chunk]) -> list[Chunk]:
     risultato: dict[str, Chunk] = {}
     for c in trovati:
         sorelle = sorted(parti[c.ccnl, c.articolo], key=lambda s: s.parte)
-        if c.parte and sum(len(s.testo) for s in sorelle) <= MAX_ARTICOLO:
+        if c.parte and sum(len(s.testo) for s in sorelle) <= limite:
             c = replace(c, testo="\n\n".join(s.testo for s in sorelle), parte=0)
         risultato.setdefault(c.id, c)
     return list(risultato.values())
