@@ -115,7 +115,7 @@ the visitor's own words and the clause that says who the rules apply to. BM25 al
 agreement calls "paga base nazionale conglobata". Citation checks and calculations are rewritten in PHP, and
 [a test](tests/test_demo_php.py) compares them with the Python ones.
 
-**It also reads the date from the question**, while in the app the user picks it. "In 2024" selects the agreement in force then; "I was hired in
+**It also reads the date from the question**, as the app does. "In 2024" selects the agreement in force then; "I was hired in
 2020" must not. Code checks the date, filters the articles, and the chat shows the day used, so a wrong guess is visible.
 
 **It can work out the agreement too.** In the chat "Non so quale contratto", one more LLM call picks it from what the visitor says about their
@@ -129,7 +129,7 @@ One run on the four real agreements (137 questions, 276 LLM calls, about $0.42):
 | [Data-processing centres](eval/risultati/demo-ced.md) | 18 of 18 | 4 of 4 |
 | [Commerce](eval/risultati/demo-commercio.md) | 25 of 25 | 3 of 3 |
 | [Domestic work](eval/risultati/demo-domestico.md) | 19 of 19 | 4 of 4 |
-| [Temporary work agencies](eval/risultati/demo-somministrazione.md) | 14 of 15 | 2 of 2 |
+| [Temporary work agencies](eval/risultati/demo-somministrazione.md) | 15 of 15 (first run: 14) | 2 of 2 |
 | [Questions that mention a period](eval/risultati/demo-date.md) | 8 of 8 (first run: 7) | 2 of 2 |
 | [Questions about the previous agreement](eval/risultati/demo-precedente.md) | 4 of 5 | 3 of 3 |
 | [Rules that nearly cover the case](eval/risultati/demo-dedotte.md) | 7 of 7 | 4 of 4 |
@@ -146,18 +146,21 @@ The miss was my check, not the LLM: it copied "la signora che mi pulisce casa" w
 agreement. Code now forgives a different article at the start of the copied words, nothing else, and I asked only that question again. I wrote
 these questions myself and they are few: real visitors will describe their jobs in less tidy ways.
 
+**Measured again with longer articles.** The demo now gets articles whole up to 20,000 characters, like the app. This changed what the LLM
+reads for 61 of the 155 questions, so I asked only those again (62 calls, about $0.17), keeping the articles picked in the first run. The
+tables above include them. One wrong refusal became a right answer and no answer got worse in the end, but on average the LLM now reads
+about 36% more text per question.
+
 **What the first run of the 137 questions got wrong.** Two misses came from one bug in my own check, which rejected harmless words such as "how much" when the LLM
 completed a question. I fixed it and asked only those two again. In one of them the metric had counted as correct an answer about dismissal
 instead of resignation, because the number was in it: I found it by reading. One correct answer was marked wrong because it said "at the most
 they are ten", a wording the expected values did not include; I added it.
 
-**Still open.** Both are right answers turned into "I don't know":
+**Still open.** The old pay table expired five months before the agreement did, so the LLM flags its own correct answer as deduced and the demo
+says "I don't know". A quote that skips lines of a list without marking the cut is also rejected: it did not happen in the last run, but it can.
 
-- The old pay table expired five months before the agreement did, so the LLM flagged its own correct answer as deduced.
-- A quote from a list skipped two lines without marking the cut, so the check rejected it.
-
-**Complete answers: 8 of 10.** For ten questions I also check that the answer does not leave out part of the rule. The two incomplete ones say that a
-sick worker's job is kept for 180 days, but not that it can be extended by 120 days of unpaid leave.
+**Complete answers: 9 of 10.** For ten questions I also check that the answer does not leave out part of the rule. The incomplete one is about
+paid leave in a shop: it mentions the hours that replace abolished public holidays, but not that they are 32.
 
 The demo remembers the last four exchanges: they stay in the page and are sent with the next question. When it completes a question, it shows
 how it understood it. Results vary between runs: the question about the old pay table was answered correctly in earlier ones.
@@ -203,8 +206,8 @@ up front, and picking the winner on the same questions used to measure it would 
 | [Held-out](eval/domande-verifica.jsonl) | 15 of 16 | 4 of 4 |
 | [Calculations](eval/domande-calcoli.jsonl) | 13 of 13 | 1 of 1 |
 | [Everyday wording](eval/domande-parlato.jsonl) | 13 of 16 | 4 of 4 |
-| Real: [data-processing centres](eval/domande-ced.jsonl) | 18 of 18 | 4 of 4 |
-| Real: [commerce](eval/domande-commercio.jsonl) | 24 of 25 | 3 of 3 |
+| Real: [data-processing centres](eval/domande-ced.jsonl) | 18 of 18 (first run: 17) | 4 of 4 |
+| Real: [commerce](eval/domande-commercio.jsonl) | 25 of 25 (first run: 24) | 3 of 3 |
 | Real: [domestic work](eval/domande-domestico.jsonl) | 18 of 19 | 4 of 4 |
 | Real: [temporary work agencies](eval/domande-somministrazione.jsonl) | 15 of 15 | 2 of 2 |
 | [Questions that mention a period](eval/risultati/risposte-date.md) | 8 of 8 | 2 of 2 |
@@ -213,15 +216,20 @@ up front, and picking the winner on the same questions used to measure it would 
 | [Rules that nearly cover the case](eval/risultati/risposte-dedotte.md) | 6 of 7 | 4 of 4 (first run: 3) |
 | [Similar cases](eval/risultati/risposte-casi-simili.md) | 3 of 3 | 3 of 3 |
 
-All eight misses are refusals: no answer gave a wrong rule or figure, but two left out part of it. The first eight sets scored 147 of 147 before the app learned to read periods and
-to refuse deduced answers, and 141 after. Three of the eight misses are caused by the new "deduced" check, and it stopped at least two answers that the
-agreement does not give. The others:
+**An earlier version of this page said that no answer gave a wrong figure. That was not true.** Asked about June 2024, the app gave a base pay of
+€ 1.816,30, which started only in September, and named the right one, € 1.794,68, at the end. The metric found the right figure in the text
+and counted the answer as correct. I then read every answer in the app and demo results whose first figure is not the expected one, and found
+no other wrong figure. Now, when an answer names an amount that starts after the day of the question, code asks once more and picks the amount
+itself.
 
-- "Is 4 October a public holiday?" was read as a question about October 2027, after the commerce agreement ends.
+The seven misses left are refusals, and two answers leave out part of the rule. The first eight sets scored 147 of 147 before the app learned to
+read periods and to refuse deduced answers, and 142 now. Three of the seven misses are caused by the new "deduced" check, and it stopped at least
+two answers that the agreement does not give. The others:
+
 - Twice the search missed the article (a pay rise after two years in a family, vouchers on sick days).
 - Twice the LLM itself said that the text does not give the rule.
 
-I have not tuned the instructions on these questions, because a fix made for eight known cases proves nothing about the next ones.
+I have not tuned the instructions on these questions, because a fix made for a few known cases proves nothing about the next ones.
 
 **This does not mean it is always right.**
 
@@ -256,6 +264,9 @@ same for calculations: 8 to 9 of 13 before, 13 of 13 after.
 | "The articles don't say", with a real quote attached, counted as an answer | The LLM must state whether the rule is in the text; if not, the answer is a refusal |
 | A correct amount was rejected because the table says "€ 1.649,30" and the LLM wrote "1.649,30 euro" | Code compares the number and ignores the currency |
 | An article that says "smart working is not telework" reached the LLM in pieces, without that sentence: twice it applied one rule to the other | Articles are now passed whole up to 20,000 characters instead of 8,000 |
+| A pay table with four dates: the LLM opened with an amount not yet in force, and the metric **scored it as correct** | If an answer names a later start date without using the calculation, code asks again |
+| An amount with one start date was replaced by the calculated one, and the allowance mentioned next to it was lost | With a single date code checks the figure and the date, and keeps the LLM's sentence |
+| "Is 4 October a holiday?" was read as October 2027, when the agreement has ended | A day without a year means the closest one covered by the agreement |
 | With 260 articles instead of 16, five results sometimes missed the right one | The LLM now receives eight |
 
 For the "ticket" one I wrote the everyday-wording questions first: 13 to 15 of 16 before, 16 of 16 after. My first idea, giving BM25
@@ -384,12 +395,13 @@ Updated by hand: new ideas go at the bottom of the right group.
 - [x] App: when a quote does not match, tell the LLM which one; add the article on the scope of a section, as the demo does.
 - [x] App: refuse deduced answers too. The demo now takes its instructions from the app, and a test checks it.
 - [x] Repeat all the measurements of the app with the new instructions.
-- [ ] Do not read a date that comes back every year ("is 4 October a holiday?") as a period.
-- [ ] Bring the longer articles to the demo, then measure it again.
+- [x] Do not read a date that comes back every year ("is 4 October a holiday?") as a period.
+- [x] Bring the longer articles to the demo, then measure it again.
 - [x] Demo: stop a misread question from getting a wrong answer, as with "ticket" (meal voucher or health charge).
 - [x] Accept a quote when the LLM only corrects a grammar mistake in the agreement, without loosening the check on figures.
 - [x] Measure commerce, domestic work and agencies through the demo.
 - [x] Detect incomplete answers, such as paid leave without the hours that replace abolished holidays. Only measured, on ten questions.
+- [ ] Metric: notice when an answer contains the right figure but presents another one as the answer.
 - [ ] Accept a quote that skips lines of a list, without letting it join a heading to the wrong line.
 - [ ] Get questions written by someone else, to have an independent check.
 

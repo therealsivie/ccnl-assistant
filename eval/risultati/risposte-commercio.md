@@ -4,12 +4,12 @@ Modello: `claude-haiku-5-5`.
 
 | Misura | Risultato |
 | --- | --- |
-| articolo atteso citato | 24 su 25 |
-| citato solo l'articolo atteso | 20 su 25 |
-| risposta corretta | 24 su 25 |
+| articolo atteso citato | 25 su 25 |
+| citato solo l'articolo atteso | 21 su 25 |
+| risposta corretta | 25 su 25 |
 | risposta completa | 1 su 2 |
 | rifiuti corretti | 3 su 3 |
-| rifiuti sbagliati | 1 su 25 |
+| rifiuti sbagliati | 0 su 25 |
 
 ## Tutte le risposte
 
@@ -31,8 +31,8 @@ Modello: `claude-haiku-5-5`.
 | Quando arriva la quattordicesima? | 2026-12-28 | Il 1° luglio. | La quattordicesima mensilità si paga il 1° luglio di ogni anno, con un importo pari a una mensilità della retribuzione di fatto in atto al 30 giugno immediatamente precedente. | art-225@2023 | sì |
 | Mi sposo: quanti giorni di congedo ho? | 2026-12-28 | 15 giorni di calendario. | Al lavoratore che non sia in periodo di prova compete un congedo straordinario per matrimonio di quindici giorni di calendario, con decorrenza dal terzo giorno antecedente alla celebrazione, da documentare alla fine del congedo. | art-173@2023 | sì |
 | Sto alla cassa tutti i giorni e pago io gli ammanchi: mi spetta qualcosa in più? | 2026-12-28 | Sì, il 5% della paga base nazionale conglobata. | Sì, se ha piena e completa responsabilità della gestione di cassa e si accolla le eventuali differenze, le spetta un'indennità di cassa e maneggio denaro pari al 5% (cinque per cento) della paga base nazionale conglobata. L'importo preciso dipende dalla paga base del suo livello, che non è indicata. | art-222@2023 | sì |
-| Di quanto è aumentata la paga di un quarto livello a novembre 2025? | 2026-12-28 → 2025-11-30 | 35 euro. | Il IV livello riceve un aumento di 35,00 euro dal 1° novembre 2025, come indicato nella colonna 1.11.2025 della tabella dell'art. 217; l'aumento successivo di 40,00 euro decorre dal 1.02.2027 e non è ancora in vigore. | art-217@2023 | sì |
-| Il 4 ottobre è festivo? | 2026-12-28 → 2027-10-04 | Sì, festa di San Francesco d'Assisi. | Non lo so: non trovo la risposta negli articoli in vigore alla data indicata. | nessuno | no |
+| Di quanto è aumentata la paga di un quarto livello a novembre 2025? | 2026-12-28 → 2025-11-30 | 35 euro. | Aumento tabellare della paga del IV livello: 35,00 euro, importo in vigore dal 1 novembre 2025. | art-217@2023 | sì |
+| Il 4 ottobre è festivo? | 2026-12-28 → 2026-10-04 | Sì, festa di San Francesco d'Assisi. | Sì, il 4 ottobre è festività nazionale (Festa di San Francesco d'Assisi, patrono d'Italia) ed è quindi retribuita; nel 2026 cade di domenica, quindi spetta anche l'importo giornaliero aggiuntivo previsto per le festività che coincidono con la domenica. | art-157@2023 | sì |
 | Quanto preavviso spettava a un secondo livello licenziato dopo sei anni? | 2022-06-15 | 45 giorni di calendario. | Al secondo livello con oltre cinque e fino a dieci anni di servizio compiuti spettavano 45 giorni di calendario di preavviso. | art-247@2015 | sì |
 | Quanto valeva uno scatto di anzianità per un quarto livello? | 2022-06-15 | 20,66 euro. | Per il quarto livello lo scatto di anzianità era di 20,66 euro, secondo la tabella dell'art. 205, con importi dal 01.01.1990. | art-205@2015 | sì |
 | Quanto prende al mese di paga base un quarto livello? | 2026-12-28 | 1.292,46 euro. | Un quarto livello (IV) ha una paga base di 1292,46 euro al mese, valida dal 1 novembre 2026 al 31 gennaio 2027. | tabella-l@2026 | sì |
