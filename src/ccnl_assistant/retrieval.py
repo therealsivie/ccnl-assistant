@@ -106,7 +106,7 @@ def reciprocal_rank_fusion(classifiche: Sequence[Sequence[str]], k: int = 60) ->
     return sorted(punteggi, key=lambda id_: (-punteggi[id_], id_))
 
 
-def ricomponi(trovati: Iterable[Chunk], tutti: Iterable[Chunk], limite: int = MAX_ARTICOLO) -> list[Chunk]:
+def ricomponi(trovati: Iterable[Chunk], tutti: Iterable[Chunk]) -> list[Chunk]:
     """Sostituisce ogni parte trovata con il suo articolo intero, una volta sola.
 
     Si cerca sulle parti, più precise, ma si risponde sull'articolo: l'eccezione a una regola sta spesso
@@ -118,7 +118,7 @@ def ricomponi(trovati: Iterable[Chunk], tutti: Iterable[Chunk], limite: int = MA
     risultato: dict[str, Chunk] = {}
     for c in trovati:
         sorelle = sorted(parti[c.ccnl, c.articolo], key=lambda s: s.parte)
-        if c.parte and sum(len(s.testo) for s in sorelle) <= limite:
+        if c.parte and sum(len(s.testo) for s in sorelle) <= MAX_ARTICOLO:
             c = replace(c, testo="\n\n".join(s.testo for s in sorelle), parte=0)
         risultato.setdefault(c.id, c)
     return list(risultato.values())

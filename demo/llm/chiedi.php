@@ -220,6 +220,32 @@ function stesse_parole(string $nuova, string $scritta): bool
     return true;
 }
 
+/** Vero se la domanda nomina quel giorno senza dire l'anno: "il 4 ottobre", non "il 4 ottobre 2023". */
+function senza_anno(string $domanda, string $giorno): bool
+{
+    [, $mese, $numero] = array_map('intval', explode('-', $giorno));
+    $numero = $numero === 1 ? '(?:1|primo)' : $numero;
+    return preg_match("/\\b{$numero}[°º]? " . MESI[$mese - 1] . '\b(?! (?:del )?[0-9]{4})/u', mb_strtolower($domanda, 'UTF-8')) === 1;
+}
+
+/**
+ * Un giorno senza anno può essere proprio ciò che si chiede ("Il 4 ottobre è festivo?"). Se quel giorno non c'è un
+ * contratto, vale lo stesso dell'anno più vicino in cui c'era. Come nel_periodo() in assistant.py.
+ */
+function giorno_piu_vicino(string $giorno, string $oggi, array $articoli): string
+{
+    $in_vigore = fn($g) => (bool) array_filter($articoli, fn($a) => $a->dal <= $g && $g <= $a->al);
+    $anno = (int) substr($oggi, 0, 4);
+    $altri = array_map(fn($a) => $a . substr($giorno, 4), [$anno, $anno - 1, $anno + 1]);
+    $altri = array_filter($altri, fn($g) => data_valida($g) && $in_vigore($g));
+    if ($in_vigore($giorno) || substr($giorno, 5) === '02-29' || !$altri) {
+        return $giorno;
+    }
+    $distanza = fn($g) => abs(strtotime("$g UTC") - strtotime("$oggi UTC"));
+    usort($altri, fn($a, $b) => $distanza($a) <=> $distanza($b));
+    return $altri[0];
+}
+
 /**
  * Il giorno a cui si riferisce la domanda, la domanda da fare su quel giorno e gli articoli da leggere.
  * Chi chiede dice "minimo tabellare", il contratto può dire "paga base conglobata": le sole parole non bastano.
@@ -244,7 +270,9 @@ function trova(array $c, object $istruzioni, string $domanda, string $chat, stri
     $giorno = is_string($esito->giorno ?? null) && data_valida($esito->giorno) ? $esito->giorno : $oggi;
     $senza_periodo = is_string($esito->senza_periodo ?? null) ? trim($esito->senza_periodo) : '';
     // Se cambia la domanda meglio quella scritta: al massimo diventa un "non lo so", non una risposta ad altro
-    $buona = $giorno !== $oggi && $senza_periodo !== '' && stesse_parole($senza_periodo, $domanda);
+    $del_giorno = $giorno !== $oggi && senza_anno($domanda, $giorno);
+    $giorno = $del_giorno ? giorno_piu_vicino($giorno, $oggi, $articoli) : $giorno;
+    $buona = $giorno !== $oggi && !$del_giorno && $senza_periodo !== '' && stesse_parole($senza_periodo, $domanda);
     $chiesta = $buona ? $senza_periodo : $domanda;
     // Il filtro sulla data viene prima della ricerca: gli articoli delle altre versioni non sono candidati
     $in_vigore = array_filter($articoli, fn($a) => $a->dal <= $giorno && $giorno <= $a->al);
@@ -255,7 +283,8 @@ function trova(array $c, object $istruzioni, string $domanda, string $chat, stri
         $trovati += cerca($domanda, $in_vigore, DALLA_DOMANDA);
         // Chi è escluso da un'indennità può stare scritto una volta sola, all'inizio del titolo: la ricerca non lo trova
         $titoli = array_filter(array_map(fn($a) => $a->titolo, $trovati));
-        $gia = array_map(fn($a) => $a->articolo, $trovati);
+        // L'articolo 1 no: riguarda il contratto intero, e su un singolo articolo non dice niente di più
+        $gia = array_merge(['1'], array_map(fn($a) => $a->articolo, $trovati));
         $campi = fn($a) => in_array($a->titolo, $titoli, true) && !in_array($a->articolo, $gia, true)
             && preg_match('/(campo|sfera) di applicazione/iu', $a->rubrica);
         $in_vigore = $trovati + array_filter($in_vigore, $campi);

@@ -3,7 +3,7 @@
 // Mancano i vettori: il modello che li calcola non gira su un hosting PHP. tests/test_demo_php.py la confronta con Python.
 
 const STOPWORD = 'il lo la i gli le un una uno di a da in con su per tra fra e o che del dello della dei degli delle al allo alla ai agli alle dal dalla nel nella nei nelle sul sulla è sono ho ha hai mi ti si se non quanti quante quanto quanta come cosa qual quale quali quando chi';
-const MAX_ARTICOLO = 8000; // oltre questa lunghezza un articolo resta diviso in parti
+const MAX_ARTICOLO = 20000; // oltre questa lunghezza un articolo resta diviso in parti, come nell'app
 const CANDIDATI = 60; // le parti migliori, prima di rimettere insieme gli articoli
 
 /** Quante volte compare ogni parola: minuscole, senza parole comuni e senza vocali finali. */

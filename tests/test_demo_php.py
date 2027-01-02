@@ -22,18 +22,20 @@ from ccnl_assistant.assistant import (
     Scambio,
     componi_chat,
     componi_correzione,
+    nel_periodo,
     risponde,
     stesse_parole,
     verifica,
 )
-from ccnl_assistant.calcoli import esegui
+from ccnl_assistant.calcoli import MESI, esegui
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.contratto import CHI_RIGUARDA, componi_scelta
-from ccnl_assistant.llm import RispostaLLM
+from ccnl_assistant.db import Versione
+from ccnl_assistant.llm import RicercaLLM, RispostaLLM
 from ccnl_assistant.load import leggi_cartella
 from ccnl_assistant.metrics import leggi_casi
 from ccnl_assistant.retrieval import BM25, ricomponi
-from demo import MAX_ARTICOLO, articoli_interi, istruzioni, prepara_testo
+from demo import articoli_interi, istruzioni, periodi_di, prepara_testo
 
 RADICE = Path(__file__).parents[1]
 PHP = shutil.which("php")
@@ -152,7 +154,7 @@ def confronta_ricerca(chunk: list[Chunk], domande: list[str], cartella: Path) ->
     attesi = []
     for domanda in domande:
         punti = sorted((-p, c.id, c) for c, p in zip(chunk, bm25.punteggi(domanda), strict=True) if p > 0)
-        trovati = ricomponi([c for _, _, c in punti[:60]], chunk, MAX_ARTICOLO)[:12]
+        trovati = ricomponi([c for _, _, c in punti[:60]], chunk)[:12]
         attesi.append([[c.id, c.testo_da_indicizzare()] for c in trovati])
     assert json.loads(uscita.stdout) == attesi
 
@@ -331,7 +333,7 @@ def test_un_contratto_lungo_si_cerca_prima_di_chiedere(sito, tmp_path):
     # Nessuna parola in comune con la domanda: l'articolo arriva solo perché scelto dall'indice
     ricevuti = re.findall(r'<articolo id="([^"]+)">', messaggio)
     assert ricevuti[0] == pasto and len(set(ricevuti)) == len(ricevuti)
-    assert ricevuti[12:] == ["lungo:art-1@2025-01-01"]  # dodici più il campo di applicazione del titolo
+    assert len(ricevuti) == 12  # l'articolo 1, il campo di applicazione del contratto intero, non si aggiunge
     assert sito.invia(corpo).status_code == 503  # le due chiamate contano come una domanda sola
     assert sito.testo("contratti/lungo.php") == ""  # il testo intero non si scarica
     for sconosciuto in ("altro", "../configurazione", "contratti/lungo"):
@@ -364,6 +366,25 @@ def test_il_giorno_viene_dalla_domanda(sito, giorno, usato, versione):
         chiesta = "Quanto vale il ticket?" if usato == "2026-06-15" else "Quant'è il ticket?"
         assert testo.endswith(f"<domanda>\n{chiesta}\n</domanda>")
         assert set(re.findall(r'id="[^"@]+@([\d-]+)', testo)) == {versione}
+
+
+@pytest.mark.parametrize("giorno", ["2029-10-04", "2026-10-04", "2030-03-01", "2028-02-29"])
+@pytest.mark.parametrize("anno", ["", " 2023", " del 2023"])
+def test_un_giorno_senza_anno_si_legge_come_nell_app(sito, giorno, anno):
+    letto = date.fromisoformat(giorno)
+    domanda = f"Il {letto.day}° {MESI[letto.month - 1]}{anno} è festivo?"
+    sito.configura()
+    ProviderFinto.risposte = [
+        (200, {"riscritta": "", "giorno": giorno, "senza_periodo": "È festivo?", "articoli": []}),
+        (200, esito("nessuno", "x", nel_testo=False)),
+    ]
+    periodi = [Versione("c", "C", dal, al) for dal, al in periodi_di(CHUNK)]
+    usato, chiesta = nel_periodo(
+        domanda, RicercaLLM(riscritta="", giorno=letto, senza_periodo="È festivo?"), OGGI, periodi
+    )
+    assert sito.chiedi(domanda).json()["data"] == str(usato)
+    for richiesta in ProviderFinto.ricevute[1:]:
+        assert richiesta["messages"][0]["content"].endswith(f"<domanda>\n{chiesta}\n</domanda>")
 
 
 @pytest.mark.parametrize("senza_periodo", [None, "", " ", 5])
@@ -554,15 +575,18 @@ def test_con_un_articolo_arriva_il_campo_di_applicazione_del_suo_titolo(sito, tm
     base = lungo()
     pasto = next(c for c in base if c.articolo == "43")
     campo = replace(pasto, articolo="42bis", rubrica="Campo di applicazione", testo="Escluso chi è assente.")
+    del_contratto = replace(campo, articolo="1", testo="Vale per tutti.")
     altrove = replace(campo, articolo="98", titolo="TITOLO XCVIII — ALTRO", testo="Vale altrove.")
     (tmp_path / "contratti").mkdir()
-    testo = prepara_testo([*base, campo, altrove])
+    base = [c for c in base if c.articolo != "1"]
+    testo = prepara_testo([*base, del_contratto, campo, altrove])
     (tmp_path / "contratti/lungo.php").write_text(testo, encoding="utf-8", newline="\n")
     sito.configura()
     ProviderFinto.risposte = [(200, {"riscritta": "xyz", "articoli": ["43"]}), (200, esito("nessuno", "x"))]
     sito.invia({"contratto": "lungo", "domanda": "Clausola generica?", "data": "2026-06-15"})
     messaggio = ProviderFinto.ricevute[1]["messages"][0]["content"]
     assert "Escluso chi è assente." in messaggio and "Vale altrove." not in messaggio
+    assert "Vale per tutti." not in messaggio  # l'articolo 1 riguarda il contratto intero
 
 
 def test_al_secondo_tentativo_si_dice_quale_frase_non_coincide(sito):
