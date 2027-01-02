@@ -37,7 +37,15 @@ def test_domanda(client):
     assert [(f["id"], f["valido_al"], f["passaggi"]) for f in r["fonti"]] == [
         (BUONO_PASTO, "2027-12-31", ["valore nominale di 8 euro"])
     ]
-    assert r["calcolata"] is False
+    assert r["calcolata"] is False and r["capita"] is None
+
+
+def test_la_domanda_completata_torna_alla_pagina(client):
+    intera = "Quanto vale il buono pasto per un part-time?"
+    app.dependency_overrides[dai_llm_o_503] = lambda: LLMFinto(completa=intera)
+    prima = [{"domanda": "Quanto vale il buono pasto?", "risposta": "Vale 8 euro."}]
+    domanda = {"ccnl": CCNL, "domanda": "E per un part-time?", "data": "2026-06-01", "precedenti": prima}
+    assert client.post("/api/domanda", json=domanda).json()["capita"] == intera
 
 
 def test_nella_vecchia_versione_quella_fonte_non_vale(client):

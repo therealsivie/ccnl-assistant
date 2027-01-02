@@ -3,7 +3,17 @@ from datetime import date
 import pytest
 from conftest import LLMFinto
 
-from ccnl_assistant.assistant import NON_LO_SO, Scambio, componi_ricerca, passaggio_presente, rispondi, ritrova
+from ccnl_assistant.assistant import (
+    NON_LO_SO,
+    SISTEMA_RICERCA,
+    SISTEMA_RICERCA_CHAT,
+    Scambio,
+    completa,
+    componi_ricerca,
+    passaggio_presente,
+    rispondi,
+    ritrova,
+)
 from ccnl_assistant.calcoli import Decorrenza, ImportoNelTempo, PreavvisoRidotto
 
 CCNL = "servizi-digitali"
@@ -140,6 +150,48 @@ def test_la_ricerca_riceve_la_conversazione():
     assert "domanda 5" in messaggio
     assert "domanda 1" not in messaggio  # si ricordano solo gli ultimi scambi
     assert "conversazione" not in componi_ricerca("Quanto vale il buono pasto?", [])
+
+
+@pytest.mark.parametrize(
+    ("proposta", "usata"),
+    [
+        ("Quanto vale il buono pasto per un part-time?", True),
+        ("Quanto valeva il buono pasto se fossi part-time?", True),  # i verbi possono cambiare
+        ("Quanto vale il contributo sanitario per un part-time?", False),  # un'altra cosa
+        ("Quanto valgono 9 buoni pasto per un part-time?", False),  # un numero che nessuno ha scritto
+        ("  ", False),
+        ("buono " * 100, False),
+    ],
+)
+def test_la_domanda_completata_non_cambia_il_senso(proposta, usata):
+    prima = [Scambio("Quanto vale il buono pasto?", "Vale 8 euro.")]
+    domanda = "E per un part-time?"
+    assert completa(domanda, proposta, prima) == (proposta if usata else domanda)
+    assert completa(domanda, proposta, []) == domanda
+
+
+def test_le_istruzioni_per_la_chat_cambiano_solo_la_domanda_completa():
+    assert "senza sinonimi" in SISTEMA_RICERCA_CHAT and "senza sinonimi" not in SISTEMA_RICERCA
+    assert SISTEMA_RICERCA_CHAT.split("- riscritta")[1] == SISTEMA_RICERCA.split("- riscritta")[1]
+
+
+def test_la_domanda_completata_si_usa_e_si_mostra(conn, embedder):
+    intera = "Quanto vale il buono pasto per un part-time?"
+    llm = LLMFinto("Vale 8 euro.", [(BUONO_PASTO, FRASE)], completa=intera)
+    prima = [Scambio("Quanto vale il buono pasto?", "Vale 8 euro.")]
+    assert rispondi(conn, embedder, llm, "E per un part-time?", CCNL, OGGI, prima).capita == intera
+    assert f"<domanda>\n{intera}\n</domanda>" in llm.messaggio
+    assert rispondi(conn, embedder, llm, "Quanto vale il buono pasto?", CCNL, OGGI).capita is None
+
+
+def test_richiedendo_si_dice_quale_frase_non_coincide(conn, embedder):
+    storpiata = FRASE.replace("buono", "bonus")
+    llm = LLMFinto("Vale 8 euro.", [(BUONO_PASTO, FRASE), (BUONO_PASTO, storpiata)])
+    rispondi(conn, embedder, llm, "valore del buono pasto", CCNL, OGGI)
+    prima, seconda, terza = llm.richieste[1:]
+    assert "non_coincide" not in prima
+    assert seconda == terza  # la stessa frase non si ripete
+    assert seconda.startswith(prima) and seconda.count("<non_coincide>") == 1 and storpiata in seconda
 
 
 def test_senza_contratto_in_vigore_non_risponde(conn, embedder):

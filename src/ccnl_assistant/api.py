@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from ccnl_assistant.assistant import Fonte, Scambio, rispondi
+from ccnl_assistant.assistant import MAX_DOMANDA, Fonte, Scambio, rispondi
 from ccnl_assistant.config import Impostazioni
 from ccnl_assistant.contratto import SENZA_CONTRATTO, Scelta, capisci_e_rispondi
 from ccnl_assistant.db import Versione, connetti, versioni
@@ -58,12 +58,12 @@ Connessione = Annotated[psycopg.Connection, Depends(dai_connessione)]
 
 
 class ScambioAPI(BaseModel):
-    domanda: str = Field(max_length=500)
+    domanda: str = Field(max_length=MAX_DOMANDA)
     risposta: str = Field(max_length=3000)
 
 
 class Domanda(BaseModel):
-    domanda: str = Field(min_length=3, max_length=500)
+    domanda: str = Field(min_length=3, max_length=MAX_DOMANDA)
     ccnl: str | None = Field(default=None, max_length=100)  # uno di /api/versioni; se manca si capisce dalla domanda
     attuale: str | None = Field(default=None, max_length=100)  # se ccnl manca, quello capito prima nella stessa chat
     data: date | None = None  # se manca, oggi
@@ -87,6 +87,7 @@ class RispostaAPI(BaseModel):
     data: date
     fonti: list[FonteAPI]  # vuota quando l'assistente non sa rispondere
     calcolata: bool  # vero se il risultato viene dal codice e non dall'LLM
+    capita: str | None  # la domanda completata con la conversazione; null se è quella scritta
     ccnl: str | None  # il contratto letto; null se non si è capito quale e la risposta lo chiede
     indizio: str | None  # le parole della domanda da cui si è capito il contratto
 
@@ -119,6 +120,7 @@ def fai_domanda(
         data=giorno,
         fonti=[componi_fonte(f) for f in esito.fonti],
         calcolata=esito.calcolata,
+        capita=esito.capita,
         ccnl=scelta.contratto if capito else None,
         indizio=scelta.indizio if capito else None,
     )

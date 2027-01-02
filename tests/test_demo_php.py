@@ -17,7 +17,7 @@ from typing import Any
 import httpx2
 import pytest
 
-from ccnl_assistant.assistant import NON_LO_SO, Scambio, risponde, verifica
+from ccnl_assistant.assistant import NON_LO_SO, Scambio, componi_correzione, risponde, stesse_parole, verifica
 from ccnl_assistant.calcoli import esegui
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.contratto import CHI_RIGUARDA, componi_scelta
@@ -381,6 +381,7 @@ def test_se_manca_la_domanda_senza_periodo_si_usa_quella_scritta(sito, senza_per
     ],
 )
 def test_togliendo_il_periodo_non_si_cambia_la_domanda(sito, domanda, senza_periodo, va_bene):
+    assert stesse_parole(senza_periodo, domanda) is va_bene  # l'app decide allo stesso modo
     sito.configura()
     scelta = {"riscritta": "", "giorno": "2023-12-31", "senza_periodo": senza_periodo, "articoli": []}
     ProviderFinto.risposte = [(200, scelta), (200, esito("nessuno", "x", nel_testo=False))]
@@ -561,7 +562,7 @@ def test_al_secondo_tentativo_si_dice_quale_frase_non_coincide(sito):
     ProviderFinto.risposte = [(200, {}), (200, esito(PASTO, storpiata)), (200, esito(PASTO, TESTI[PASTO]))]
     assert sito.chiedi().json()["risposta"] == "Risposta."
     primo, secondo = (r["messages"][0]["content"] for r in ProviderFinto.ricevute[1:])
-    assert storpiata not in primo and storpiata in secondo
+    assert storpiata not in primo and secondo == primo + componi_correzione([storpiata])  # come nell'app
 
 
 def test_una_riscrittura_sbagliata_non_nasconde_cio_che_dice_la_domanda(sito, tmp_path):

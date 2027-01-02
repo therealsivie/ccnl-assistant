@@ -43,10 +43,12 @@ class LLMFinto:
         nel_testo: bool = True,
         decorre_dal: date | None = None,
         scelta: tuple[str, str | None] = ("incerto", None),
+        completa: str | None = None,
     ):
         self.messaggio = ""
         self.richieste: list[str] = []
         self._scelta = scelta
+        self._completa = completa
         self._esito = RispostaLLM(
             risposta=risposta,
             citazioni=[Citazione(articolo=a, passaggio=p) for a, p in citazioni],
@@ -60,7 +62,11 @@ class LLMFinto:
         self.richieste.append(messaggio)
         if issubclass(forma, SceltaContratto):
             return forma(contratto=self._scelta[0], indizio=self._scelta[1])
-        return RicercaLLM(domanda_completa=messaggio, riscritta=messaggio) if forma is RicercaLLM else self._esito
+        return (
+            RicercaLLM(domanda_completa=self._completa or messaggio, riscritta=messaggio)
+            if forma is RicercaLLM
+            else self._esito
+        )
 
 
 @pytest.fixture

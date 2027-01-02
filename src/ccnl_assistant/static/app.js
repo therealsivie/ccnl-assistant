@@ -111,15 +111,18 @@ async function chiedi(c, domanda, contratto = c) {
     });
     const dati = await r.json();
     if (!r.ok) throw new Error(typeof dati.detail === "string" ? dati.detail : "La domanda deve avere tra 3 e 500 caratteri.");
-    precedenti.push({ domanda, risposta: dati.risposta });
-    contenuto = [crea("p", dati.risposta), ...dati.fonti.map(citazione)];
+    const intera = dati.capita ?? domanda;
+    precedenti.push({ domanda: intera, risposta: dati.risposta });
+    // Se la domanda è stata completata con quelle di prima si mostra come: un fraintendimento si vede subito
+    const capita = dati.capita ? [crea("small", `Ho capito: «${dati.capita}»`, "stato capita")] : [];
+    contenuto = [...capita, crea("p", dati.risposta), ...dati.fonti.map(citazione)];
     if (dati.calcolata) contenuto.push(crea("small", "Calcolata dal programma con i numeri dell'articolo", "stato"));
     if (c === daCapire && filo === c.filo) {
       scegli(c, contratti.find((x) => x.ccnl === dati.ccnl));
       // Qui il contratto può cambiare: sotto ogni risposta resta scritto da quale viene
       if (c.scelto) contenuto.push(crea("small", c.scelto.nome, "stato"));
-      else contenuto.push(scelte(c, domanda));
-      if (dati.indizio) contenuto.push(...contrattoCapito(c, domanda, dati.indizio));
+      else contenuto.push(scelte(c, intera));
+      if (dati.indizio) contenuto.push(...contrattoCapito(c, intera, dati.indizio));
     }
   } catch (errore) {
     const guasto = errore instanceof TypeError || errore instanceof SyntaxError;
