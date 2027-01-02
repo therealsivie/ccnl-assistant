@@ -42,11 +42,16 @@ function parola_corretta(string $copiata, string $vera): bool
  * Il passaggio come sta nel contratto, o null se non c'è.
  * Copiando, l'LLM a volte corregge un errore di grammatica del contratto. Si accetta una sola parola diversa nella
  * vocale finale, in una frase di almeno 12 parole, e si mostra il testo vero, non quello copiato.
+ * Di un elenco a volte copia il titolo e la riga che serve: si accetta se tra i due non c'è un altro titolo.
  */
 function ritrova(string $passaggio, string $testo): ?string
 {
     if (passaggio_presente($passaggio, $testo)) {
         return $passaggio;
+    }
+    $conTagli = con_righe_saltate($passaggio, $testo);
+    if ($conTagli !== null) {
+        return $conTagli;
     }
     $copiate = explode(' ', trim(parole($passaggio)));
     $quante = count($copiate);
@@ -68,6 +73,108 @@ function ritrova(string $passaggio, string $testo): ?string
         }
         [$ultima, $dove] = $trovate[0][$i + $quante - 1];
         return substr($testo, $trovate[0][$i][1], $dove + strlen($ultima) - $trovate[0][$i][1]);
+    }
+    return null;
+}
+
+/** Le parole in una lista, vuota se non ce ne sono. */
+function lista_parole(string $testo): array
+{
+    return preg_split('/ /', parole($testo), -1, PREG_SPLIT_NO_EMPTY);
+}
+
+/** Le celle di una riga di tabella, vuota se non lo è. */
+function celle(string $riga): array
+{
+    $riga = trim($riga);
+    return strpos($riga, '|') === 0 ? array_map('trim', explode('|', trim($riga, '|'))) : [];
+}
+
+/** Vero se la riga apre un gruppo: intestazione di tabella, riga con solo la prima cella, o due punti finali. */
+function e_titolo(array $righe, int $i): bool
+{
+    $celle = celle($righe[$i]);
+    if (!$celle) {
+        return substr(rtrim($righe[$i]), -1) === ':';
+    }
+    $intestazione = isset($righe[$i + 1]) && !lista_parole($righe[$i + 1]); // sotto c'è "| --- | --- |"
+    return $intestazione || implode('', array_slice($celle, 1)) === '' || substr($celle[0], -1) === ':';
+}
+
+/** Vero se la riga $i appartiene allo stesso gruppo di quella di arrivo: le ragioni sono in elenchi.py. */
+function si_puo_saltare(array $righe, int $i, int $arrivo): bool
+{
+    $celle = celle($righe[$i]);
+    $celleArrivo = celle($righe[$arrivo]);
+    if ($celleArrivo) {
+        if (count($celle) !== count($celleArrivo) || implode('', $celle) === '') {
+            return false; // una riga vuota apre un'altra tabella
+        }
+        if (!lista_parole($righe[$i])) {
+            return true; // "| --- | --- |" sotto l'intestazione
+        }
+        if ($celle[0] !== '' && $celle[0] === $celleArrivo[0]) {
+            return false; // due righe con la stessa etichetta: non si sa quale vale
+        }
+        return !e_titolo($righe, $i) && ($celleArrivo[0] !== '' || $celle[0] === '');
+    }
+    $lettera = '/^\s*\(?(?:\d{1,2}|[a-z]{1,2})\)/i';
+    return !$celle && substr(rtrim($righe[$i]), -1) === ';'
+        && preg_match($lettera, $righe[$i]) === preg_match($lettera, $righe[$arrivo]);
+}
+
+/** Il testo del contratto che dà tutte le parole copiate, partendo dalla parola $inizio della riga $i. */
+function segui(array $copiate, array $righe, int $i, int $inizio = 0): ?string
+{
+    preg_match_all('/[\p{L}\p{N}_]+/u', $righe[$i], $trovate, PREG_OFFSET_CAPTURE);
+    $parole = array_slice(lista_parole($righe[$i]), $inizio);
+    $riga = trim(substr($righe[$i], $inizio ? $trovate[0][$inizio][1] : 0));
+    if ($copiate === $parole) {
+        return $riga;
+    }
+    $uscite = [[$parole, $riga]];
+    $primaCella = celle($righe[$i])[0] ?? '';
+    $paroleCella = lista_parole($primaCella);
+    if ($inizio === 0 && $paroleCella && $paroleCella !== $parole) {
+        $uscite[] = [$paroleCella, $primaCella]; // il titolo può stare accanto alla prima riga del gruppo
+    }
+    foreach ($uscite as [$lette, $pezzo]) {
+        if (array_slice($copiate, 0, count($lette)) !== $lette) {
+            continue;
+        }
+        $resto = array_slice($copiate, count($lette));
+        for ($j = $i + 1; $j < count($righe); $j++) {
+            if (array_slice(lista_parole($righe[$j]), 0, 1) !== array_slice($resto, 0, 1)) {
+                continue;
+            }
+            $taglio = $pezzo !== $riga;
+            for ($k = $i + 1; $k < $j; $k++) {
+                if (!si_puo_saltare($righe, $k, $j)) {
+                    continue 2;
+                }
+                $taglio = $taglio || lista_parole($righe[$k]);
+            }
+            $seguito = segui($resto, $righe, $j);
+            if ($seguito !== null) {
+                return $taglio ? rtrim($pezzo, ' |') . ' [...] ' . ltrim($seguito, ' |') : "$pezzo\n$seguito";
+            }
+        }
+    }
+    return null;
+}
+
+/** Il passaggio con "[...]" dove mancano righe, o null se non c'è o se unisce righe di gruppi diversi. */
+function con_righe_saltate(string $passaggio, string $testo): ?string
+{
+    $copiate = lista_parole($passaggio);
+    $righe = array_values(array_filter(preg_split('/\R/u', $testo), fn($r) => trim($r) !== ''));
+    foreach ($copiate ? $righe : [] as $i => $riga) {
+        foreach (array_keys(lista_parole($riga), $copiate[0], true) as $inizio) {
+            $trovato = segui($copiate, $righe, $i, $inizio);
+            if ($trovato !== null) {
+                return $trovato;
+            }
+        }
     }
     return null;
 }

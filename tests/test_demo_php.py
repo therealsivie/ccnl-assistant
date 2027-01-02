@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx2
 import pytest
+from test_elenchi import CELLE, DOPPIE, ELENCO, LETTERE, PAGHE, TABELLA
 
 from ccnl_assistant.assistant import (
     NON_LO_SO,
@@ -27,6 +28,7 @@ from ccnl_assistant.assistant import (
     nel_periodo,
     nomina_il_futuro,
     risponde,
+    ritrova,
     stesse_parole,
     verifica,
 )
@@ -70,6 +72,26 @@ def in_python(caso: dict[str, Any], giorno: date, articoli: list[Chunk]) -> dict
         return rifiuto
     citate = [{"id": f.articolo.id, "passaggi": list(f.passaggi)} for f in fonti]
     return {"risposta": testo, "calcolata": calcolata, "fonti": citate}
+
+
+def test_le_righe_saltate_si_accettano_come_in_python():
+    """Ogni coppia di righe degli elenchi di prova, più tutte quelle degli articoli del contratto inventato."""
+    testi = [ELENCO, TABELLA, CELLE, PAGHE, DOPPIE, LETTERE, *(a.testo for a in ARTICOLI)]
+    coppie = []
+    for testo in testi:
+        righe = [r for r in testo.splitlines() if re.search(r"\w", r)]
+        coppie += [(f"{a}\n{b}", testo) for a in righe for b in righe]
+        coppie += [(f"{a.strip('| ').split('|')[0]} {b}", testo) for a in righe for b in righe if a.startswith("|")]
+    attesi = [ritrova(passaggio, testo) for passaggio, testo in coppie]
+    assert sum("[...]" in (a or "") for a in attesi) > 20
+    uscita = subprocess.run(
+        [str(PHP), str(RADICE / "tests/confronta_elenchi.php")],
+        input=json.dumps(coppie, ensure_ascii=False),
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    )
+    assert json.loads(uscita.stdout) == attesi
 
 
 def casi() -> Iterator[tuple[dict[str, Any], date]]:
