@@ -276,6 +276,46 @@ function esegui(object $c, string $giorno): ?string
 }
 
 /** Dalla risposta dell'LLM a quella da mostrare. Null se una citazione non regge e conviene richiederla. */
+/** Vero se la risposta dice che cosa vale "dal" un giorno successivo, senza far scegliere l'importo al codice. */
+function nomina_il_futuro(object $esito, string $giorno): bool
+{
+    if ($esito->calcolo || ($esito->dedotta ?? false) === true) {
+        return false;
+    }
+    $data = "/\\bdal(?:l['’])?\\s*([0-9]{1,2})[°º]?(?:[.\/]([0-9]{1,2})[.\/]|\\s+(" . implode('|', MESI) . ')\s+)([0-9]{4})/u';
+    preg_match_all($data, mb_strtolower($esito->risposta, 'UTF-8'), $trovate, PREG_SET_ORDER);
+    foreach ($trovate as [, $g, $numero, $nome, $anno]) {
+        $mese = $numero !== '' ? (int) $numero : array_search($nome, MESI, true) + 1;
+        if (sprintf('%04d-%02d-%02d', $anno, $mese, $g) > $giorno) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Da aggiungere al messaggio quando la risposta nomina il futuro. Si chiede una volta sola: può essere giusto. */
+function componi_futuro(string $giorno): string
+{
+    return "\nIn un tentativo precedente la risposta nominava una data successiva al $giorno. "
+        . 'Riporta ciò che vale quel giorno. Se è un importo che cambia nel tempo, '
+        . 'compila "calcolo" con tutte le decorrenze.';
+}
+
+/** Con una data sola non c'è niente da scegliere: resta il testo dell'LLM, che può aggiungere altre voci. */
+function basta_il_testo(object $esito): bool
+{
+    $c = $esito->calcolo;
+    if ($c->tipo !== 'importo_nel_tempo' || count($c->decorrenze) !== 1) {
+        return false;
+    }
+    foreach (numeri_dal_contratto($c) as $numero) {
+        if (!compare_nel_testo($numero, $esito->risposta)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function concludi(object $esito, array $articoli, string $giorno): ?array
 {
     $rifiuto = ['risposta' => NON_LO_SO, 'calcolata' => false, 'fonti' => []];
@@ -290,9 +330,11 @@ function concludi(object $esito, array $articoli, string $giorno): ?array
     if (!$passaggi || $testo === null) {
         return $rifiuto;
     }
+    $calcolata = $esito->calcolo && !basta_il_testo($esito);
+    $testo = $calcolata ? $testo : $esito->risposta;
     $fonti = [];
     foreach ($passaggi as $id => $frasi) {
         $fonti[] = ['id' => $id, 'passaggi' => $frasi];
     }
-    return ['risposta' => $testo, 'calcolata' => (bool) $esito->calcolo, 'fonti' => $fonti];
+    return ['risposta' => $testo, 'calcolata' => $calcolata, 'fonti' => $fonti];
 }

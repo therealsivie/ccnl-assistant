@@ -368,14 +368,18 @@ function rispondi(array $c, string $contratto, string $domanda, string $chat, st
         $testi .= "<articolo id=\"$id\">\n{$a->indice}\n</articolo>\n\n";
     }
     $messaggio = "{$testi}Giorno a cui si riferisce la domanda: $giorno\n<domanda>\n$chiesta\n</domanda>";
-    $correzione = '';
+    $correzione = $futuro = '';
     for ($i = 0; $i < TENTATIVI; $i++) {
         $paga(0);
-        $esito = interroga($c, $istruzioni, $istruzioni->sistema, $istruzioni->schema, $messaggio . $correzione);
+        $esito = interroga($c, $istruzioni, $istruzioni->sistema, $istruzioni->schema, $messaggio . $futuro . $correzione);
         $conclusione = $esito ? concludi($esito, $articoli, $giorno) : null;
         // Ogni frase citata è vera, ma nessuna dice la regola: unirle è un'interpretazione, non una risposta del contratto
         if ($conclusione && ($esito->dedotta ?? false) === true) {
             return $rifiuto;
+        }
+        if ($conclusione && $conclusione['fonti'] && $futuro === '' && $i + 1 < TENTATIVI && nomina_il_futuro($esito, $giorno)) {
+            $futuro = componi_futuro($giorno);
+            continue;
         }
         if ($conclusione) {
             // Dei contratti veri la pagina non ha i testi: le servono gli articoli citati

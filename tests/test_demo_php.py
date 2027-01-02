@@ -22,12 +22,15 @@ from ccnl_assistant.assistant import (
     Scambio,
     componi_chat,
     componi_correzione,
+    componi_futuro,
+    concludi,
     nel_periodo,
+    nomina_il_futuro,
     risponde,
     stesse_parole,
     verifica,
 )
-from ccnl_assistant.calcoli import MESI, esegui
+from ccnl_assistant.calcoli import MESI
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.contratto import CHI_RIGUARDA, componi_scelta
 from ccnl_assistant.db import Versione
@@ -62,11 +65,11 @@ def in_python(caso: dict[str, Any], giorno: date, articoli: list[Chunk]) -> dict
     fonti = verifica(e, articoli)
     if fonti is None:
         return None
-    testo = esegui(e.calcolo, giorno) if e.calcolo else e.risposta
+    testo, calcolata = concludi(e, giorno)
     if not fonti or testo is None:
         return rifiuto
     citate = [{"id": f.articolo.id, "passaggi": list(f.passaggi)} for f in fonti]
-    return {"risposta": testo, "calcolata": e.calcolo is not None, "fonti": citate}
+    return {"risposta": testo, "calcolata": calcolata, "fonti": citate}
 
 
 def casi() -> Iterator[tuple[dict[str, Any], date]]:
@@ -92,7 +95,9 @@ def casi() -> Iterator[tuple[dict[str, Any], date]]:
     for importo in ("2.250 euro", "€ 2250", "250", "9.999 euro", "euro"):
         decorrenze = [{"dal": "2026-01-01", "importo": importo}]
         for giorno in (OGGI, date(2025, 12, 31), date(2026, 1, 1)):
-            yield esito(minimi.id, minimi.testo.split("\n")[0], importi | {"decorrenze": decorrenze}), giorno
+            uno = esito(minimi.id, minimi.testo.split("\n")[0], importi | {"decorrenze": decorrenze})
+            yield uno, giorno
+            yield uno | {"risposta": f"Sono {importo}, più un'indennità."}, giorno
     pasto = TESTI[PASTO]
     for frase in (pasto, pasto.upper(), pasto[:40] + " ... " + pasto[-40:], "Frase inventata", "...", "", "8 euro"):
         yield esito(PASTO, frase), OGGI
@@ -597,6 +602,27 @@ def test_al_secondo_tentativo_si_dice_quale_frase_non_coincide(sito):
     assert sito.chiedi().json()["risposta"] == "Risposta."
     primo, secondo = (r["messages"][0]["content"] for r in ProviderFinto.ricevute[1:])
     assert storpiata not in primo and secondo == primo + componi_correzione([storpiata])  # come nell'app
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "8 euro dal 16/06/2026",
+        "8 euro dal 1° luglio 2026.",
+        "8 euro dal 15.06.2026",
+        "dall'1 marzo 2027",
+        "al 1/1/2030",
+    ],
+)
+def test_il_futuro_si_richiede_come_nell_app(sito, frase):
+    sito.configura()
+    risposta = esito(PASTO, TESTI[PASTO]) | {"risposta": frase}
+    ProviderFinto.risposte = [(200, risposta)]
+    assert sito.chiedi().json()["risposta"] == frase  # la seconda volta si accetta
+    richieste = [r["messages"][0]["content"] for r in ProviderFinto.ricevute[1:]]
+    futuro = nomina_il_futuro(RispostaLLM.model_validate(risposta), OGGI)
+    assert len(richieste) == 1 + futuro
+    assert not futuro or richieste[1] == richieste[0] + componi_futuro(OGGI)
 
 
 def test_una_riscrittura_sbagliata_non_nasconde_cio_che_dice_la_domanda(sito, tmp_path):

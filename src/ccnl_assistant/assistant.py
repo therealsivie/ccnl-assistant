@@ -301,6 +301,45 @@ def nel_periodo(domanda: str, ricerca: RicercaLLM, oggi: date, periodi: Sequence
     return giorno, senza if senza and stesse_parole(senza, domanda) else domanda
 
 
+def nomina_il_futuro(esito: RispostaLLM, giorno: date) -> bool:
+    """Vero se la risposta dice che cosa vale "dal" un giorno successivo, senza far scegliere l'importo al codice.
+
+    Davanti a una tabella con più date l'LLM a volte dà l'importo sbagliato, anche se nella stessa frase scrive che
+    quel giorno non vale ancora.
+    """
+    if esito.calcolo or esito.dedotta:
+        return False
+    for g, numero, nome, anno in re.findall(
+        rf"\bdal(?:l['’])?\s*([0-9]{{1,2}})[°º]?(?:[./]([0-9]{{1,2}})[./]|\s+({'|'.join(MESI)})\s+)([0-9]{{4}})",
+        esito.risposta.lower(),
+    ):
+        mese = int(numero) if numero else MESI.index(nome) + 1
+        if (int(anno), mese, int(g)) > (giorno.year, giorno.month, giorno.day):
+            return True
+    return False
+
+
+def componi_futuro(giorno: date) -> str:
+    """Da aggiungere al messaggio quando la risposta nomina il futuro. Si chiede una volta sola: può essere giusto."""
+    return (
+        f"\nIn un tentativo precedente la risposta nominava una data successiva al {giorno.isoformat()}. "
+        "Riporta ciò che vale quel giorno. Se è un importo che cambia nel tempo, "
+        'compila "calcolo" con tutte le decorrenze.'
+    )
+
+
+def concludi(esito: RispostaLLM, giorno: date) -> tuple[str | None, bool]:
+    """Il testo da mostrare e se l'ha scritto il codice. None se il calcolo non dà una risposta."""
+    if esito.calcolo is None:
+        return esito.risposta, False
+    risultato = esegui(esito.calcolo, giorno)
+    # Con una data sola non c'è niente da scegliere: resta il testo dell'LLM, che può aggiungere altre voci
+    una = isinstance(esito.calcolo, ImportoNelTempo) and len(esito.calcolo.decorrenze) == 1
+    if risultato and una and all(compare(n, esito.risposta) for n in numeri_dal_contratto(esito.calcolo)):
+        return esito.risposta, False
+    return risultato, True
+
+
 def leggi(llm: LLM, domanda: str, giorno: date, trovati: tuple[Chunk, ...]) -> Risposta:
     """La risposta che danno gli articoli trovati, con le citazioni verificate."""
     if not trovati:
@@ -308,21 +347,23 @@ def leggi(llm: LLM, domanda: str, giorno: date, trovati: tuple[Chunk, ...]) -> R
 
     messaggio = componi_messaggio(domanda, giorno, trovati)
     sbagliati: list[str] = []
-    for _ in range(TENTATIVI):
-        esito = llm.genera(SISTEMA, messaggio + componi_correzione(sbagliati), RispostaLLM)
+    futuro = ""
+    for rimasti in reversed(range(TENTATIVI)):
+        esito = llm.genera(SISTEMA, messaggio + futuro + componi_correzione(sbagliati), RispostaLLM)
         if not risponde(esito, giorno):
             return Risposta(NON_LO_SO, (), trovati)
         fonti = verifica(esito, trovati)
-        if fonti is not None:
+        if fonti is None:
+            sbagliati += non_coincidono(esito, trovati)
+        elif rimasti and not futuro and nomina_il_futuro(esito, giorno):
+            futuro = componi_futuro(giorno)
+        else:
             break
-        sbagliati += non_coincidono(esito, trovati)
     else:
         return Risposta(NON_LO_SO, (), trovati)
 
     # Con "dedotta" ogni frase citata è vera, ma nessuna dice la regola: unirle è un'interpretazione
     if not fonti or esito.dedotta:
         return Risposta(NON_LO_SO, (), trovati)
-    if esito.calcolo is None:
-        return Risposta(esito.risposta, fonti, trovati)
-    risultato = esegui(esito.calcolo, giorno)
-    return Risposta(risultato, fonti, trovati, calcolata=True) if risultato else Risposta(NON_LO_SO, (), trovati)
+    testo, calcolata = concludi(esito, giorno)
+    return Risposta(testo, fonti, trovati, calcolata) if testo else Risposta(NON_LO_SO, (), trovati)

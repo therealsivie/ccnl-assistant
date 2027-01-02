@@ -140,6 +140,33 @@ def test_un_importo_non_ancora_in_vigore_non_e_una_risposta(conn, embedder):
     assert "1.950 euro" in rispondi(conn, embedder, llm, "retribuzione minima C2", CCNL, OGGI).testo
 
 
+def test_con_una_data_sola_resta_il_testo_che_aggiunge_altre_voci(conn, embedder):
+    decorrenze = [Decorrenza(dal=date(2026, 1, 1), importo="1.950 euro")]
+    calcolo = ImportoNelTempo(tipo="importo_nel_tempo", voce="Minimo", decorrenze=decorrenze)
+    citazioni = [("servizi-digitali:art-40@2025-01-01", "| C2 | 1.950 euro |")]
+    r = rispondi(conn, embedder, LLMFinto("1.950 euro, più l'indennità.", citazioni, calcolo), "minimo C2", CCNL, OGGI)
+    assert (r.testo, r.calcolata) == ("1.950 euro, più l'indennità.", False)
+    r = rispondi(conn, embedder, LLMFinto("1.900 euro", citazioni, calcolo), "minimo C2", CCNL, OGGI)
+    assert r.testo.startswith("Minimo: 1.950 euro") and r.calcolata  # la cifra del testo non è quella del contratto
+
+
+@pytest.mark.parametrize(
+    ("testo", "futuro"),
+    [
+        ("Era di 8 euro dal 01/09/2026, non ancora in vigore.", True),
+        ("Sono 8 euro; dal 1° gennaio 2028 saranno 9.", True),
+        ("Sono 8 euro dal 1 giugno 2026.", False),
+        ("La tabella vale dal 1 gennaio 2026 al 31 dicembre 2026.", False),
+    ],
+)
+def test_se_la_risposta_nomina_il_futuro_si_richiede_una_volta(conn, embedder, testo, futuro):
+    frase = "è riconosciuto un buono pasto del valore nominale di 8 euro"
+    llm = LLMFinto(testo, [("servizi-digitali:art-43@2025-01-01", frase)])
+    assert rispondi(conn, embedder, llm, "valore del buono pasto", CCNL, OGGI).testo == testo
+    assert len(llm.richieste) == (3 if futuro else 2)
+    assert ("data successiva al 2026-06-01" in llm.richieste[-1]) == futuro
+
+
 def test_l_llm_vede_solo_la_versione_in_vigore(conn, embedder):
     llm = LLMFinto()
     rispondi(conn, embedder, llm, "valore del buono pasto", CCNL, date(2023, 6, 1))
