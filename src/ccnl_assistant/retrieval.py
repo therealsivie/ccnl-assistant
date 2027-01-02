@@ -41,6 +41,25 @@ def tokenizza(testo: str) -> list[str]:
     return token
 
 
+def senza_nome(domanda: str, nome: str) -> str:
+    """La domanda senza il nome del contratto, che non distingue un suo articolo da un altro.
+
+    Per i vettori "contratto dei centri elaborazione dati" somiglia a tutti gli articoli che parlano di quei centri, e
+    copre ciò che si chiede. Si tolgono almeno tre parole di fila del nome: due possono essere un termine del
+    contratto ("rapporto di lavoro").
+    """
+    trovate = [m for m in re.finditer(r"\w+", domanda) if m.group().lower() not in STOPWORD]
+    parole = [m.group().lower() for m in trovate]
+    del_nome = [p for p in re.findall(r"\w+", nome.lower()) if p not in STOPWORD]
+    terne = set(zip(del_nome, del_nome[1:], del_nome[2:], strict=False))
+    via = {i + j for i in range(len(parole) - 2) if tuple(parole[i : i + 3]) in terne for j in range(3)}
+    resto = domanda
+    for i in sorted(via, reverse=True):
+        resto = resto[: trovate[i].start()] + resto[trovate[i].end() :]
+    # Se non resta niente da cercare, meglio la domanda com'è
+    return " ".join(resto.split()) if len(via) < len(parole) else domanda
+
+
 class BM25:
     """Un articolo vale di più se contiene le parole della domanda, soprattutto quelle rare.
 
@@ -122,6 +141,10 @@ def cerca(
     Il filtro su contratto e data viene prima della ricerca: gli altri contratti e le altre versioni non sono candidati.
     """
     in_vigore = {c.id: c for c in chunk_in_vigore(conn, ccnl, giorno)}
+    if not in_vigore:
+        return []
+    nome = next(iter(in_vigore.values())).nome
+    domande = [senza_nome(d, nome) for d in domande]
     classifiche: list[list[str]] = []
     if metodo != "vettori":
         punteggi = BM25([c.testo_da_indicizzare() for c in in_vigore.values()]).punteggi(" ".join(domande))

@@ -4,7 +4,15 @@ import pytest
 
 from ccnl_assistant.chunking import Chunk
 from ccnl_assistant.db import chunk_in_vigore
-from ccnl_assistant.retrieval import BM25, MAX_ARTICOLO, cerca, reciprocal_rank_fusion, ricomponi, tokenizza
+from ccnl_assistant.retrieval import (
+    BM25,
+    MAX_ARTICOLO,
+    cerca,
+    reciprocal_rank_fusion,
+    ricomponi,
+    senza_nome,
+    tokenizza,
+)
 
 CCNL = "servizi-digitali"
 DOCUMENTI = [
@@ -16,6 +24,35 @@ DOCUMENTI = [
 
 def test_tokenizza():
     assert tokenizza("Quanto vale il livello C2? 1.950 euro") == ["val", "livell", "c2", "1.950", "eur"]
+
+
+CED = "Contratto Collettivo Nazionale di Lavoro per i Dipendenti da Centri Elaborazione Dati (C.E.D.), Imprese ICT"
+DOMESTICO = "Contratto collettivo nazionale di lavoro sulla disciplina del rapporto di lavoro domestico"
+
+
+@pytest.mark.parametrize(
+    ("domanda", "nome", "attesa"),
+    [
+        ("Paga base del CCNL dei centri elaborazione dati?", CED, "Paga base del CCNL dei ?"),
+        ("Dipendenti dei centri di elaborazione dati: ferie", CED, "dei di : ferie"),
+        ("Cessazione del rapporto di lavoro", DOMESTICO, "Cessazione del rapporto di lavoro"),  # un termine vero
+        ("Chi inserisce dati ha un'indennità?", CED, "Chi inserisce dati ha un'indennità?"),
+        ("Centri elaborazione dati", CED, "Centri elaborazione dati"),  # non resterebbe niente da cercare
+        ("Quante ferie ho?", "", "Quante ferie ho?"),
+    ],
+)
+def test_senza_nome(domanda, nome, attesa):
+    assert senza_nome(domanda, nome) == attesa
+
+
+def test_il_nome_del_contratto_non_entra_nella_ricerca(conn, embedder):
+    giorno = date(2026, 6, 1)
+    nome = chunk_in_vigore(conn, CCNL, giorno)[0].nome
+    sola, con_nome = (
+        [c.id for c in cerca(conn, embedder, [d], CCNL, giorno, metodo="bm25")]
+        for d in ("valore del buono pasto", f"{nome}: valore del buono pasto")
+    )
+    assert con_nome == sola
 
 
 def test_bm25_trova_il_termine_esatto():
